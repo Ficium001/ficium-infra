@@ -333,7 +333,83 @@ Expected result: `auth_portal schema created successfully`
 
 ---
 
-## Step 8 — Install and start ficium-auth
+## Step 8 — Run institution schema migration
+
+Go to **Supabase → SQL Editor → New query**, paste and run:
+
+```sql
+-- =============================================================
+-- ficium-institution — Institution schema migration v1
+-- =============================================================
+
+CREATE SCHEMA IF NOT EXISTS institution;
+
+-- Institutions
+CREATE TABLE institution.institutions (
+    id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name                  VARCHAR(150) NOT NULL,
+    legal_name            VARCHAR(150) NOT NULL,
+    institution_type      VARCHAR(50) NOT NULL,
+    reg_number            VARCHAR(40),
+    regulator             VARCHAR(100),
+    country               VARCHAR(3) NOT NULL,
+    website               VARCHAR(255),
+    deployment_model      VARCHAR(20) NOT NULL DEFAULT 'saas',
+    modules               TEXT[] NOT NULL DEFAULT '{"marketplace"}',
+    onboarding_stage      VARCHAR(50) NOT NULL DEFAULT 'registered',
+    compliance_status     VARCHAR(30) NOT NULL DEFAULT 'not_submitted',
+    compliance_notes      TEXT,
+    approved              BOOLEAN NOT NULL DEFAULT FALSE,
+    approved_at           TIMESTAMPTZ,
+    suspended_at          TIMESTAMPTZ,
+    suspension_reason     TEXT,
+    primary_contact_name  VARCHAR(150),
+    primary_contact_email VARCHAR(255),
+    primary_contact_phone VARCHAR(20),
+    created_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at            TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Institution members
+CREATE TABLE institution.institution_members (
+    id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    institution_id   UUID NOT NULL REFERENCES institution.institutions(id) ON DELETE CASCADE,
+    auth_user_id     UUID NOT NULL,
+    email            VARCHAR(255) NOT NULL,
+    full_name        VARCHAR(150),
+    role             VARCHAR(50) NOT NULL DEFAULT 'analyst',
+    is_primary_admin BOOLEAN NOT NULL DEFAULT FALSE,
+    active           BOOLEAN NOT NULL DEFAULT TRUE,
+    invited_by       UUID,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX ix_institutions_approved  ON institution.institutions (approved);
+CREATE INDEX ix_members_auth_user_id   ON institution.institution_members (auth_user_id);
+CREATE INDEX ix_members_institution_id ON institution.institution_members (institution_id);
+
+-- updated_at trigger
+CREATE OR REPLACE FUNCTION institution.set_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN NEW.updated_at = NOW(); RETURN NEW; END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_institutions_updated_at
+    BEFORE UPDATE ON institution.institutions
+    FOR EACH ROW EXECUTE FUNCTION institution.set_updated_at();
+
+-- RLS (service role bypasses, all other roles blocked)
+ALTER TABLE institution.institutions        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE institution.institution_members ENABLE ROW LEVEL SECURITY;
+
+SELECT 'institution schema created successfully' AS result;
+```
+
+Expected result: `institution schema created successfully`
+
+---
+
+## Step 9 — Install and start ficium-auth
 
 ```bash
 cd /workspaces/ficium-auth
@@ -360,7 +436,7 @@ Expected:
 
 ---
 
-## Step 9 — Configure ficium-infra
+## Step 10 — Configure ficium-infra
 
 ```bash
 cd /workspaces/ficium-infra
@@ -392,7 +468,7 @@ SMTP_FROM=portal@ficium.net
 
 ---
 
-## Step 10 — Configure ficium-portal
+## Step 11 — Configure ficium-portal
 
 ```bash
 cd /workspaces/ficium-portal
@@ -416,7 +492,7 @@ npm run dev
 
 ---
 
-## Step 11 — Production deploy
+## Step 12 — Production deploy
 
 ```bash
 cd /workspaces/ficium-infra
@@ -437,7 +513,7 @@ Caddy auto-provisions SSL via Let's Encrypt.
 
 ---
 
-## Step 12 — Verify production
+## Step 13 — Verify production
 
 ```bash
 curl https://portal.ficium.net/health
@@ -482,6 +558,8 @@ SESSION_COOKIE_DOMAIN=portal.bank.internal
 | `metadata reserved` SQLAlchemy error | Reserved column name | Use `event_metadata` instead |
 | `secrets` pip error | stdlib module | Remove from `requirements.txt` |
 | Supabase JWT rejected | Public key not set | Settings → JWT Keys → paste RSA public key |
+| `institutions` table 404 | Institution schema not created | Run Step 8 migration first |
+| IPv6 connection error | Codespaces is IPv4 only | Use Session pooler (aws-1-ap-southeast-1.pooler.supabase.com:5432) |
 
 ---
 
