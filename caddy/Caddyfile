@@ -1,0 +1,126 @@
+# =============================================================
+# Ficium Platform — Caddyfile
+# Bank-grade reverse proxy configuration
+# TLS 1.2+ only, HTTP/3, HSTS, security headers
+# Zero-trust: all services internal, only Caddy is public
+# =============================================================
+
+{
+	admin off
+	persist_config off
+
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size     100MiB
+			roll_keep     10
+			roll_keep_for 720h
+		}
+		format json
+		level  INFO
+	}
+
+	servers {
+		protocols h1 h2 h3
+		timeouts {
+			read_body    10s
+			read_header  5s
+			write        30s
+			idle         120s
+		}
+	}
+}
+
+{$DOMAIN:portal.ficium.net} {
+
+	tls {
+		protocols tls1.2 tls1.3
+		ciphers TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384 TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305 TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305
+	}
+
+	header {
+		Strict-Transport-Security  "max-age=63072000; includeSubDomains; preload"
+		X-Frame-Options            "DENY"
+		X-Content-Type-Options     "nosniff"
+		X-XSS-Protection           "1; mode=block"
+		Referrer-Policy            "strict-origin-when-cross-origin"
+		Permissions-Policy         "camera=(), microphone=(), geolocation=(), payment=()"
+		Content-Security-Policy    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://*.supabase.co; frame-ancestors 'none'"
+		-Server
+		-X-Powered-By
+	}
+
+	encode {
+		gzip
+		zstd
+		minimum_length 1024
+	}
+
+	handle /health {
+		respond "ok" 200
+	}
+
+	handle /auth/* {
+		reverse_proxy auth:8000 {
+			header_up X-Real-IP         {remote_host}
+			header_up X-Forwarded-For   {remote_host}
+			header_up X-Forwarded-Proto https
+			header_up X-Request-ID      {http.request.uuid}
+			transport http {
+				dial_timeout            5s
+				response_header_timeout 30s
+				keepalive               30s
+				keepalive_idle_conns    10
+			}
+			health_uri      /health
+			health_interval 10s
+			health_timeout  5s
+			lb_policy round_robin
+		}
+	}
+
+	handle /api/* {
+		reverse_proxy api:8001 {
+			header_up X-Real-IP         {remote_host}
+			header_up X-Forwarded-For   {remote_host}
+			header_up X-Forwarded-Proto https
+			header_up X-Request-ID      {http.request.uuid}
+			transport http {
+				dial_timeout            5s
+				response_header_timeout 60s
+				keepalive               30s
+				keepalive_idle_conns    20
+			}
+			health_uri      /health
+			health_interval 10s
+			health_timeout  5s
+			lb_policy round_robin
+		}
+	}
+
+	handle /scoring/* {
+		uri strip_prefix /scoring
+		reverse_proxy {$RATING_ENGINE_URL} {
+			header_up X-Real-IP         {remote_host}
+			header_up X-Forwarded-For   {remote_host}
+			header_up X-Forwarded-Proto https
+			header_up X-API-Key         {$RATING_ENGINE_API_KEY}
+			transport http {
+				dial_timeout            10s
+				response_header_timeout 120s
+			}
+		}
+	}
+
+	handle {
+		reverse_proxy portal:80 {
+			transport http {
+				dial_timeout 5s
+				keepalive    30s
+			}
+		}
+	}
+}
+
+http:// {
+	redir https://{host}{uri} permanent
+}

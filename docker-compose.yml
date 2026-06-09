@@ -1,0 +1,224 @@
+# =============================================================
+# Ficium Platform — Docker Compose
+# Modular, bank-grade, zero-trust service mesh
+# All inter-service communication is internal network only
+# External exposure ONLY through Caddy reverse proxy
+# =============================================================
+
+version: "3.9"
+
+# ── Networks ──────────────────────────────────────────────────
+# dmz:      Caddy ↔ services (controlled exposure)
+# internal: Service ↔ service (never exposed externally)
+# db:       Services ↔ database (isolated)
+networks:
+  dmz:
+    driver: bridge
+  internal:
+    driver: bridge
+    internal: true
+  db:
+    driver: bridge
+    internal: true
+
+# ── Volumes ───────────────────────────────────────────────────
+volumes:
+  caddy_data:       { driver: local }
+  caddy_config:     { driver: local }
+  redis_data:       { driver: local }
+  postgres_data:    { driver: local }
+  logs:             { driver: local }
+
+# ── Services ──────────────────────────────────────────────────
+services:
+
+  # ── Reverse Proxy (Caddy) ──────────────────────────────────
+  caddy:
+    image: caddy:2.8-alpine
+    container_name: ficium_caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"   # HTTP/3 (QUIC)
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+      - logs:/var/log/caddy
+    networks:
+      - dmz
+    depends_on:
+      - portal
+      - auth
+      - api
+    environment:
+      - DOMAIN=${DOMAIN:-portal.ficium.net}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:80/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+  # ── Portal (React SPA) ─────────────────────────────────────
+  portal:
+    build:
+      context: ../ficium-portal
+      dockerfile: Dockerfile
+      target: production
+    container_name: ficium_portal
+    restart: unless-stopped
+    networks:
+      - dmz
+    environment:
+      - NODE_ENV=production
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:80"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  # ── Auth Service (ficium-auth) ─────────────────────────────
+  auth:
+    build:
+      context: ../ficium-auth
+      dockerfile: Dockerfile
+    container_name: ficium_auth
+    restart: unless-stopped
+    networks:
+      - dmz
+      - internal
+      - db
+    environment:
+      - ENV=${ENV:-production}
+      - DB_URL=${DB_URL}
+      - REDIS_URL=redis://redis:6379/0
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_ACCESS_TTL=900           # 15 minutes
+      - JWT_REFRESH_TTL=28800        # 8 hours (bank working day)
+      - MFA_ISSUER=Ficium Portal
+      - RATE_LIMIT_LOGIN=5           # max 5 attempts per minute per IP
+      - SESSION_MAX_CONCURRENT=3     # max concurrent sessions per user
+      - AUDIT_LOG_LEVEL=full
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      replicas: 2                    # HA — always 2 auth instances
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "10"
+
+  # ── API Service (ficium-api) ───────────────────────────────
+  api:
+    build:
+      context: ../ficium-api
+      dockerfile: Dockerfile
+    container_name: ficium_api
+    restart: unless-stopped
+    networks:
+      - dmz
+      - internal
+      - db
+    environment:
+      - ENV=${ENV:-production}
+      - DB_URL=${DB_URL}
+      - REDIS_URL=redis://redis:6379/1
+      - AUTH_SERVICE_URL=http://auth:8000
+      - RATING_ENGINE_URL=${RATING_ENGINE_URL}
+      - STORAGE_PROVIDER=${STORAGE_PROVIDER:-supabase}
+      - SUPABASE_URL=${SUPABASE_URL}
+      - SUPABASE_SERVICE_KEY=${SUPABASE_SERVICE_KEY}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY}
+    depends_on:
+      auth:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1G
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "10"
+
+  # ── Redis (Session store + Rate limiting + Cache) ──────────
+  redis:
+    image: redis:7.2-alpine
+    container_name: ficium_redis
+    restart: unless-stopped
+    command: >
+      redis-server
+      --requirepass ${REDIS_PASSWORD}
+      --maxmemory 512mb
+      --maxmemory-policy allkeys-lru
+      --appendonly yes
+      --appendfsync everysec
+      --tcp-keepalive 60
+      --timeout 300
+    networks:
+      - db
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+
+  # ── Monitoring (Prometheus + Grafana) ─────────────────────
+  # Uncomment for full observability stack
+  # prometheus:
+  #   image: prom/prometheus:v2.51.0
+  #   container_name: ficium_prometheus
+  #   networks: [internal]
+  #   volumes:
+  #     - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+  
+  # grafana:
+  #   image: grafana/grafana:10.4.0
+  #   container_name: ficium_grafana
+  #   networks: [internal, dmz]
+  #   environment:
+  #     - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD}

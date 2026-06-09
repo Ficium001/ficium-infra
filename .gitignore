@@ -1,0 +1,12 @@
+.env
+.env.local
+*.enc
+logs/
+secrets/
+*.pem
+*.key
+*.crt
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
