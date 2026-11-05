@@ -1,0 +1,136 @@
+# Secrets registry
+
+Names only. **No value ever goes in git, chat, tickets or the Vercel/Railway UI.** Doppler is the single source;
+platforms receive values only through Doppler syncs. Generated from a scan of every repo's code (Nov 2026).
+
+## Rules
+
+1. **Doppler is the source of truth.** Layout `<project>/<config>`, configs `dev`, `stg`, `prd`. Edit in Doppler,
+   let the sync push. A value edited in Vercel/Railway is overwritten and is a finding.
+2. **`VITE_*` is public.** Vite inlines any `VITE_*` variable the browser code references into the JS bundle.
+   Only URLs and the Supabase *publishable* key may carry the prefix. CI on `ficium` blocks secret-looking
+   `VITE_` names (PR #111); copy that guard to `ficium-portal` and `ficium-admin`.
+3. **One key per service.** Never share an API key across services: a leak or revocation then hits one service.
+   Where two services must hold the *same* value (HMAC pairs), store it once and use a Doppler secret reference.
+4. **Rotate every 90 days** (FSC), immediately on suspicion, and when anyone with access leaves.
+5. **Generate** with `openssl rand -hex 32` unless a provider issues the key.
+
+## Doppler projects
+
+| Doppler project | Deploys to | Sync |
+|---|---|---|
+| `ficium-app` | Vercel `ficium` (borrower app + its serverless API) | Doppler → Vercel |
+| `ficium-portal` | Vercel `ficium-portal` (public config only) | Doppler → Vercel |
+| `ficium-admin` | Vercel `ficium-admin` (exists: `ficium-admin/prd`) | Doppler → Vercel |
+| `ficium-portal-api` | Railway | Doppler → Railway |
+| `ficium-auth` | Railway | Doppler → Railway |
+| `ficium-rating-engine` | Railway | Doppler → Railway |
+| `github-ci` | GitHub Actions **and** Dependabot secrets on `ficium-portal-api` | Doppler → GitHub (check Dependabot is covered; if not, set those two by hand from Doppler) |
+| `ficiumdev` | Local agent only (`dev` config) | Doppler CLI `doppler run` |
+| — | `ficium-infra` self-host compose: generated per customer deployment by `scripts/generate-secrets.sh`, never in Ficium's Doppler | — |
+| — | **Supabase Vault** (DB-side copies, e.g. `admin_outbox_cron_secret`, marketplace sync URL/secret) | Manual: update in the same change as Doppler |
+
+Legend: **S** secret · **C** config (not secret, still lives in Doppler) · **P** public by design.
+
+### `ficium-app`
+| Name | Kind | Notes |
+|---|---|---|
+| `SUPABASE_SERVICE_ROLE_KEY` | S | Bypasses RLS on the App DB. Highest blast radius in this project. |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | S | KYC (Rekognition). IAM user scoped to Rekognition only. |
+| `ADMIN_SECRET` | S | KYC admin face endpoints. |
+| `KYC_SETUP_SECRET` | S | KYC setup endpoint. |
+| `ANTHROPIC_API_KEY` | S | Fia, market summary, vision. Own key, not shared with rating engine. |
+| `RESEND_API_KEY` | S | Own key. |
+| `CRON_SECRET` | S | Also in Supabase Vault (market refresh cron). |
+| `INTERNAL_API_SECRET`, `APP_SERVICE_SECRET` | S | `APP_SERVICE_SECRET` is shared with `ficium-portal-api`: reference. |
+| `INTEGRATION_B2I_SIGNING_KEY` | S | HMAC; same value as portal-api `INTEGRATION_B2I_VERIFY_KEYS`. |
+| `INTEGRATION_ACCEPT_SIGNING_KEY` | S | HMAC; same value as portal-api `INTEGRATION_ACCEPTANCE_VERIFY_KEYS`. |
+| `INTEGRATION_I2B_VERIFY_KEYS` | S | Holds portal-api's `INTEGRATION_I2B_SIGNING_KEY`. List: rotation-ready. |
+| `ADMIN_SYNC_VERIFY_KEYS` | S | Admin → app channel. List. |
+| `SUPABASE_URL`, `PORTAL_API_URL`, `INTEGRATION_PEER_URL`, `INTEGRATION_ACCEPT_URL`, `INTEGRATION_DOCUMENTS_URL`, `INTEGRATION_ACCEPTANCE_ENABLED`, `INTEGRATION_DOCUMENTS_ENABLED` | C | |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_PORTAL_API_URL`, `VITE_PORTAL_URL` | P | |
+| ~~`VITE_AWS_ACCESS_KEY_ID`~~, ~~`VITE_AWS_SECRET_ACCESS_KEY`~~, ~~`VITE_ADMIN_SECRET`~~ | — | **Delete** after PR #111 is live. |
+| ~~`FICIUM_SHARED_TOKEN`~~ | — | **Delete**: vestigial CI step, `@ficium/shared` is no longer a dependency. |
+
+### `ficium-portal`
+`VITE_AUTH_URL`, `VITE_PORTAL_API_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` — all **P**. Nothing secret
+may ever be added here (it's a browser-only app).
+
+### `ficium-admin`
+| Name | Kind | Notes |
+|---|---|---|
+| `APP_DB_SYNC_URL`, `ADMIN_DB_WORKER_URL` | S | Connection strings with passwords. |
+| `CRON_SECRET` | S | Also in Supabase Vault as `admin_outbox_cron_secret`. Own value, not the app's. |
+| `ADMIN_DB_API_URL`, `FICIUM_AUTH_URL`, `STAFF_EMAIL_DOMAIN`, `APP_DB_CA_CERT` | C | The CA cert is public. |
+| `VITE_ADMIN_SITE` | P | |
+
+### `ficium-portal-api`
+| Name | Kind | Notes |
+|---|---|---|
+| `DATABASE_URL` | S | Portal DB. |
+| `APP_DATABASE_URL` | S | **Cross-database service credential** to the App DB. Breaks the "services talk only through APIs" rule; remove once the last direct reads move to the contract. |
+| `PORTAL_SUPABASE_SERVICE_KEY` | S | Bypasses RLS on the Portal DB. |
+| `APP_SUPABASE_ANON_KEY` | P | Verify it's still used; delete if not. |
+| `ESIGN_OTP_PEPPER` | S | Rotating only invalidates OTPs in flight. |
+| `RESEND_API_KEY` | S | Own key. |
+| `APP_SERVICE_SECRET` | S | Reference to `ficium-app`. |
+| `INTEGRATION_I2B_SIGNING_KEY` | S | HMAC; same value as app `INTEGRATION_I2B_VERIFY_KEYS`. |
+| `INTEGRATION_B2I_VERIFY_KEYS`, `INTEGRATION_ACCEPTANCE_VERIFY_KEYS`, `ADMIN_COMMAND_VERIFY_KEYS` | S | Lists: rotation-ready. |
+| `AUTH_JWKS_URL`, `AUTH_ISSUER`, `AUTH_AUDIENCE`, `ALLOWED_ORIGINS`, `ALLOWED_ORIGIN_REGEX`, `PLATFORM_INSTITUTION_ID`, `INTEGRATION_PEER_URL`, `INTEGRATION_PUBLIC_BASE_URL`, `CLIENT_APP_URL`, `ESIGN_EMAIL_FROM`, flags/intervals/pool sizes | C | |
+
+### `ficium-auth`
+| Name | Kind | Notes |
+|---|---|---|
+| `DB_URL` | S | |
+| `JWT_PRIVATE_KEY` | S | RS256 signing key. **See code gap 1 before rotating.** |
+| `JWT_PUBLIC_KEY` | P | Served on JWKS. |
+| `MFA_ENCRYPTION_KEY` | S | Fernet key encrypting every TOTP secret at rest. **See code gap 2: rotating it today locks every user out of MFA.** |
+| `SUPABASE_SERVICE_KEY` | S | |
+| `REDIS_URL`, `REDIS_PASSWORD` | S | |
+| `RESEND_API_KEY` | S | Own key. |
+| `SUPABASE_JWT_SECRET` | S | **Must stay EMPTY in every config.** If set, tokens silently switch from RS256/JWKS to HS256. |
+| `LDAP_BIND_PASSWORD` | S | Only when LDAP is enabled for a bank deployment. |
+| Cookie, TTL, lockout, password-policy, Argon2, MFA policy, `ALLOWED_ORIGINS`, `PORTAL_PUBLIC_URL`, `ADMIN_PUBLIC_URL`, `STAFF_*` | C | |
+
+### `ficium-rating-engine`
+`ANTHROPIC_API_KEY` (S, own key), `OPENAI_API_KEY` (S), `RATING_ENGINE_API_KEY` (S, callers hold the same value: reference),
+`RATING_ENGINE_CORS_ORIGINS`, `PORT` (C).
+
+### `github-ci`
+`APP_DB_DSN`, `PORTAL_DB_DSN` (S) — Actions **and** Dependabot secrets on `ficium-portal-api`. Today these are
+full-privilege DSNs. Give CI its own Postgres role (read-only for reconcile, and only the grants the integration
+suite needs), so a CI leak can't write production data.
+
+### `ficiumdev`
+`ANTHROPIC_API_KEY`, `FICIUM_OPENAI_API_KEY`, `GITHUB_TOKEN` (S; fine-grained PAT: Ficium repos only, Contents/PRs/
+Workflows read-write, Metadata read, 30-day expiry). Rest is config.
+
+## Rotation runbook
+
+Do one item at a time. Each: **create new → put in Doppler → sync/redeploy → verify → revoke old.**
+
+### P0 — now
+1. **GitHub PATs.** Revoke the old PAT and the classic PAT pasted into chat on 2026-11-05 (enterprise/org-admin
+   scopes). Replace with the fine-grained token above in `ficiumdev/dev`.
+2. **AWS (KYC).** New access key on a Rekognition-only IAM user → `ficium-app/prd` → merge PR #111 → run one KYC
+   check end to end → deactivate the old key, wait 24h, delete. Delete the three `VITE_` variables.
+3. **`ADMIN_SECRET`, `KYC_SETUP_SECRET`.** Generate, store, redeploy. Nothing else holds them.
+4. **Supabase service keys (App DB and Portal DB).** Move each service to its own Supabase *secret API key*
+   (one per service, revocable alone), then disable the legacy `service_role` key. Do **not** rotate the legacy
+   JWT secret: it logs every user out.
+5. **Database passwords** (`DATABASE_URL`, `APP_DATABASE_URL`, `DB_URL`, admin URLs, CI DSNs). Reset in Supabase,
+   update every Doppler project that holds that DSN in the same window, redeploy. Brief errors until all are updated.
+
+### P1 — within the 90-day cycle
+6. **Integration HMAC keys** (zero downtime; verifiers accept lists): add the new key to the verifier's list →
+   deploy verifier → switch the signer to the new key → deploy → remove the old key from the list.
+7. **`CRON_SECRET` (app, admin), `INTERNAL_API_SECRET`, `APP_SERVICE_SECRET`.** Update Supabase Vault in the same
+   change where a copy exists.
+8. **Provider keys** (Anthropic, OpenAI, Resend): issue one per service, then revoke the shared one.
+9. **`ESIGN_OTP_PEPPER`, `REDIS_PASSWORD`, `RATING_ENGINE_API_KEY`.**
+
+### Blocked until code changes
+- **Code gap 1, JWT signing key:** `ficium-auth` hard-codes `kid = "ficium-auth-rs256-v1"` and serves one key.
+  Rotation needs the kid from config and JWKS serving old + new during the overlap.
+- **Code gap 2, MFA key:** a single `Fernet` key. Needs `MultiFernet` (new key first, old keys still decrypt)
+  plus a re-encrypt job, then the old key can go.
