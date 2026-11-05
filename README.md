@@ -52,3 +52,7 @@ cp .env.example .env
 - HSTS, CSP, X-Frame-Options enforced at proxy level
 - Rate limiting: 20 req/min on auth, 200 req/min on API
 - Secrets never in version control
+
+## Secrets
+
+Every secret the platform uses, where it lives in Doppler, and how to rotate it: [docs/SECRETS_REGISTRY.md](docs/SECRETS_REGISTRY.md). Names only, never values.
