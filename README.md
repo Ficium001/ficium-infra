@@ -8,7 +8,7 @@ Orchestration layer for the Ficium institution portal platform.
 portal.ficium.net (Caddy)
   ├── /          → ficium-portal  (React SPA)
   ├── /auth/*    → ficium-auth    (FastAPI auth service)
-  ├── /api/*     → ficium-api     (FastAPI business logic)
+  ├── /api/*     → ficium-portal-api (FastAPI business logic)
   └── /scoring/* → ficium-rating-engine (Railway / internal)
 ```
 

@@ -1,0 +1,66 @@
+name: CI
+
+# Every push and PR: secret scan, ShellCheck on the scripts, Compose files
+# resolve, Caddyfiles validate. All steps block.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout (full history for diff-aware scan)
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: TruffleHog secret scan
+        uses: trufflesecurity/trufflehog@31ce31ee1abbcc7dc8eee5764c17121c3044c8b2 # v3.99.7
+        with:
+          extra_args: --only-verified
+
+  validate:
+    name: Validate scripts & config
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: secrets
+    steps:
+      - uses: actions/checkout@v7
+      - name: ShellCheck
+        run: shellcheck -S warning scripts/*.sh
+      - name: Compose files resolve
+        run: |
+          cp .env.example .env
+          for files in "-f docker-compose.yml" "-f docker-compose.yml -f docker-compose.override.yml"; do
+            if ! docker compose $files config -q --no-path-resolution 2> err.txt; then
+              echo "::error title=compose ($files)::$(tr '\n' ' ' < err.txt)"; exit 1
+            fi
+          done
+      - name: Build contexts point at real Ficium repos
+        run: |
+          repos="ficium-portal ficium-portal-api ficium-auth ficium-rating-engine"
+          bad=0
+          for ctx in $(grep -hoE 'context: \.\./[a-z-]+' docker-compose*.yml | sed 's#context: \.\./##' | sort -u); do
+            case " $repos " in *" $ctx "*) echo "ok: $ctx";; *) echo "::error::unknown build context ../$ctx"; bad=1;; esac
+          done
+          exit $bad
+      - name: Caddyfiles validate
+        run: |
+          for f in Caddyfile Caddyfile.dev; do
+            if ! docker run --rm --env-file .env -v "$PWD/caddy:/etc/caddy:ro" caddy:2.8-alpine \
+                caddy validate --adapter caddyfile --config "/etc/caddy/$f" > out.txt 2>&1; then
+              echo "::error title=caddy $f::$(grep -iE 'error|Error' out.txt | tail -3 | tr '\n' ' ')"; exit 1
+            fi
+          done

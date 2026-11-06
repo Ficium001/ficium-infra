@@ -32,6 +32,7 @@ cd /workspaces
 
 git clone https://github.com/Ficium001/ficium-portal.git
 git clone https://github.com/Ficium001/ficium-auth.git
+git clone https://github.com/Ficium001/ficium-portal-api.git
 git clone https://github.com/Ficium001/ficium-infra.git
 git clone https://github.com/Ficium001/ficium-rating-engine.git
 ```

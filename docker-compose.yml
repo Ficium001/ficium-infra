@@ -5,7 +5,6 @@
 # External exposure ONLY through Caddy reverse proxy
 # =============================================================
 
-version: "3.9"
 
 # ── Networks ──────────────────────────────────────────────────
 # dmz:      Caddy ↔ services (controlled exposure)
@@ -98,7 +97,7 @@ services:
     build:
       context: ../ficium-auth
       dockerfile: Dockerfile
-    container_name: ficium_auth
+    # no container_name: replicated (deploy.replicas), Caddy reaches it by service name
     restart: unless-stopped
     networks:
       - dmz
@@ -138,9 +137,9 @@ services:
   # ── API Service (ficium-api) ───────────────────────────────
   api:
     build:
-      context: ../ficium-api
+      context: ../ficium-portal-api
       dockerfile: Dockerfile
-    container_name: ficium_api
+    # no container_name: replicated (deploy.replicas), Caddy reaches it by service name
     restart: unless-stopped
     networks:
       - dmz

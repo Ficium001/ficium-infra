@@ -4,7 +4,6 @@
 # Never use in production
 # =============================================================
 
-version: "3.9"
 
 services:
   caddy:
