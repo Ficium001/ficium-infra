@@ -43,8 +43,16 @@ jobs:
       - name: Compose files resolve
         run: |
           cp .env.example .env
-          docker compose -f docker-compose.yml config -q
-          docker compose -f docker-compose.yml -f docker-compose.override.yml config -q
+          docker compose -f docker-compose.yml config -q --no-path-resolution
+          docker compose -f docker-compose.yml -f docker-compose.override.yml config -q --no-path-resolution
+      - name: Build contexts point at real Ficium repos
+        run: |
+          repos="ficium-portal ficium-portal-api ficium-auth ficium-rating-engine"
+          bad=0
+          for ctx in $(grep -hoE 'context: \.\./[a-z-]+' docker-compose*.yml | sed 's#context: \.\./##' | sort -u); do
+            case " $repos " in *" $ctx "*) echo "ok: $ctx";; *) echo "::error::unknown build context ../$ctx"; bad=1;; esac
+          done
+          exit $bad
       - name: Caddyfiles validate
         run: |
           for f in caddy/Caddyfile caddy/Caddyfile.dev; do

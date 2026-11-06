@@ -138,7 +138,7 @@ services:
   # ── API Service (ficium-api) ───────────────────────────────
   api:
     build:
-      context: ../ficium-api
+      context: ../ficium-portal-api
       dockerfile: Dockerfile
     container_name: ficium_api
     restart: unless-stopped
