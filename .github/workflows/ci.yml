@@ -43,8 +43,11 @@ jobs:
       - name: Compose files resolve
         run: |
           cp .env.example .env
-          docker compose -f docker-compose.yml config -q --no-path-resolution
-          docker compose -f docker-compose.yml -f docker-compose.override.yml config -q --no-path-resolution
+          for files in "-f docker-compose.yml" "-f docker-compose.yml -f docker-compose.override.yml"; do
+            if ! docker compose $files config -q --no-path-resolution 2> err.txt; then
+              echo "::error title=compose ($files)::$(tr '\n' ' ' < err.txt)"; exit 1
+            fi
+          done
       - name: Build contexts point at real Ficium repos
         run: |
           repos="ficium-portal ficium-portal-api ficium-auth ficium-rating-engine"
