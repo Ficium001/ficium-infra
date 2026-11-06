@@ -58,7 +58,9 @@ jobs:
           exit $bad
       - name: Caddyfiles validate
         run: |
-          for f in caddy/Caddyfile caddy/Caddyfile.dev; do
-            docker run --rm --env-file .env -v "$PWD/caddy:/etc/caddy:ro" caddy:2.8-alpine \
-              caddy validate --adapter caddyfile --config "/etc/caddy/$(basename "$f")"
+          for f in Caddyfile Caddyfile.dev; do
+            if ! docker run --rm --env-file .env -v "$PWD/caddy:/etc/caddy:ro" caddy:2.8-alpine \
+                caddy validate --adapter caddyfile --config "/etc/caddy/$f" > out.txt 2>&1; then
+              echo "::error title=caddy $f::$(grep -iE 'error|Error' out.txt | tail -3 | tr '\n' ' ')"; exit 1
+            fi
           done
