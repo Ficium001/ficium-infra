@@ -34,7 +34,7 @@ run on Vercel/Railway and this repo is not used; its reason to exist is the
               └──────────┘ └──────────┘
 
   Networks:  dmz (Caddy + public-facing)   ·   internal (data tier, no ingress)
-  Containers: ficium_caddy, ficium_portal, ficium_auth, ficium_api,
+  Containers: ficium_caddy, ficium_portal, auth (2 replicas), api (2 replicas),
               ficium_redis, ficium_db   (+ optional prometheus/grafana, commented)
 ```
 
