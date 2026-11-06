@@ -1,0 +1,53 @@
+name: CI
+
+# Every push and PR: secret scan, ShellCheck on the scripts, Compose files
+# resolve, Caddyfiles validate. All steps block.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout (full history for diff-aware scan)
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: TruffleHog secret scan
+        uses: trufflesecurity/trufflehog@31ce31ee1abbcc7dc8eee5764c17121c3044c8b2 # v3.99.7
+        with:
+          extra_args: --only-verified
+
+  validate:
+    name: Validate scripts & config
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: secrets
+    steps:
+      - uses: actions/checkout@v7
+      - name: ShellCheck
+        run: shellcheck -S warning scripts/*.sh
+      - name: Compose files resolve
+        run: |
+          cp .env.example .env
+          docker compose -f docker-compose.yml config -q
+          docker compose -f docker-compose.yml -f docker-compose.override.yml config -q
+      - name: Caddyfiles validate
+        run: |
+          for f in caddy/Caddyfile caddy/Caddyfile.dev; do
+            docker run --rm --env-file .env -v "$PWD/caddy:/etc/caddy:ro" caddy:2.8-alpine \
+              caddy validate --adapter caddyfile --config "/etc/caddy/$(basename "$f")"
+          done
