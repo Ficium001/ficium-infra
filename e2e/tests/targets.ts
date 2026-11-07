@@ -13,3 +13,9 @@ export const T = {
 
 /** Refused, not crashed: an unauthenticated call must get 401/403 (or 405/404 for a wrong verb). */
 export const REFUSED = [401, 403];
+
+/**
+ * Failed-login probes write an audit event and count toward rate limits, so they
+ * run on PRs and manual runs, not on the hourly schedule.
+ */
+export const LOGIN_PROBES = process.env.E2E_LOGIN_PROBES === "true";

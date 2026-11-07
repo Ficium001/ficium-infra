@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { T } from "../targets";
+import { T, LOGIN_PROBES } from "../targets";
 
 /** Load a page and fail on any uncaught JavaScript error or failed same-origin asset. */
 async function openClean(page: Page, url: string) {
@@ -26,18 +26,20 @@ test("borrower app loads cleanly and offers sign-in", async ({ page }) => {
 });
 
 test("institution portal loads cleanly and shows the login form", async ({ page }) => {
-  const errors = await openClean(page, T.portal);
-  await expect(page.locator('input[type="email"], input[name="email"]').first()).toBeVisible();
-  await expect(page.locator('input[type="password"]').first()).toBeVisible();
+  const errors = await openClean(page, `${T.portal}/login`);
+  await expect(page.getByLabel(/username/i)).toBeVisible();
+  await expect(page.getByLabel(/^password$/i)).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test("institution portal rejects a wrong password without revealing whether the email exists", async ({ page }) => {
-  await openClean(page, T.portal);
-  await page.locator('input[type="email"], input[name="email"]').first().fill("nobody@example.invalid");
-  await page.locator('input[type="password"]').first().fill("Wrong-password-123!");
-  await page.getByRole("button", { name: /sign in|log in|continue/i }).first().click();
-  const alert = page.getByRole("alert").or(page.locator("[class*=error], [class*=err]")).first();
+test("institution portal rejects a wrong password without revealing whether the account exists", async ({ page }) => {
+  test.skip(!LOGIN_PROBES, "failed-login probe: PRs and manual runs only");
+  await openClean(page, `${T.portal}/login`);
+  await page.getByLabel(/username/i).fill("e2e_nobody_" + Date.now());
+  await page.getByLabel(/^password$/i).fill("Wrong-password-123!");
+  await page.getByRole("button", { name: /sign in/i }).click();
+  // role=alert once ficium-portal's login-error fix is deployed; the styled box until then
+  const alert = page.getByRole("alert").or(page.locator("p.text-red-600")).first();
   await expect(alert).toBeVisible();
   await expect(alert).not.toContainText(/not found|no such|doesn.t exist/i);
   await expect(page).not.toHaveURL(/dashboard|home|marketplace/i);

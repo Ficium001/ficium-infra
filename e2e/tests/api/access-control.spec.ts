@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { T, REFUSED } from "../targets";
+import { T, REFUSED, LOGIN_PROBES } from "../targets";
 
 // Every protected surface must refuse a caller with no credentials, and must
 // refuse cleanly (no 5xx, no stack traces). This is the cheapest guard against
@@ -52,6 +52,7 @@ test.describe("auth service refuses anonymous callers", () => {
   });
 
   test("login with wrong credentials is refused without saying which part was wrong", async ({ request }) => {
+    test.skip(!LOGIN_PROBES, "failed-login probe: PRs and manual runs only");
     const r = await request.post(`${T.auth}/auth/login`, { data: { email: "nobody@example.invalid", password: "Wrong-password-123!" } });
     expect([400, 401, 403, 422, 429]).toContain(r.status());
     const body = (await r.text()).toLowerCase();

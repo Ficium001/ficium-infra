@@ -13,7 +13,8 @@ each app's repo; this suite checks the running system from the outside.
 | `api/transport` | HSTS, nosniff, clickjacking protection; CORS doesn't trust arbitrary origins |
 | `web/apps` | borrower app and portal load with no JavaScript errors or failed assets, desktop and mobile; portal login form works and rejects a bad password |
 
-Nothing here creates data, so it is safe against production.
+Nothing here creates business data. The two failed-login probes do write an
+auth audit event, so they run on PRs and manual runs only, never on the schedule.
 
 ## Full user journeys: UAT only
 
