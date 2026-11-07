@@ -1,0 +1,88 @@
+import { test, expect } from "@playwright/test";
+import { T, REFUSED } from "../targets";
+
+// Every protected surface must refuse a caller with no credentials, and must
+// refuse cleanly (no 5xx, no stack traces). This is the cheapest guard against
+// an auth dependency being dropped from a route in a refactor.
+
+const noLeak = async (body: string) => {
+  for (const s of ["Traceback", "at Object.", "psycopg", "sqlalchemy", "SUPABASE", "postgres://"]) {
+    expect(body, `response leaks "${s}"`).not.toContain(s);
+  }
+};
+
+test.describe("portal-api refuses anonymous callers", () => {
+  for (const path of ["/members", "/institutions/me", "/marketplace/requests", "/approvals"]) {
+    test(`GET ${path}`, async ({ request }) => {
+      const r = await request.get(`${T.portalApi}${path}`);
+      expect([...REFUSED, 404], `${path} -> ${r.status()}`).toContain(r.status());
+      await noLeak(await r.text());
+    });
+  }
+
+  test("a forged bearer token is refused", async ({ request }) => {
+    const forged = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ4Iiwicm9sZSI6ImFkbWluIn0.c2lnbmF0dXJl";
+    const r = await request.get(`${T.portalApi}/members`, { headers: { Authorization: `Bearer ${forged}` } });
+    expect([...REFUSED, 404]).toContain(r.status());
+  });
+
+  test("public /v1 API needs an API key", async ({ request }) => {
+    const r = await request.get(`${T.portalApi}/v1/requests`);
+    expect([...REFUSED, 404]).toContain(r.status());
+    await noLeak(await r.text());
+  });
+
+  test("admin command channel refuses unsigned calls", async ({ request }) => {
+    const r = await request.post(`${T.portalApi}/internal/admin/v1/commands`, { data: { op: "commission.set", args: {} } });
+    expect([...REFUSED, 404, 422]).toContain(r.status());
+    expect(r.status()).not.toBe(200);
+  });
+
+  test("contract acceptance endpoint refuses unsigned calls", async ({ request }) => {
+    const r = await request.post(`${T.portalApi}/integration/v1/acceptances`, { data: {} });
+    // 503 = acceptance switched off on this environment; anything else must be a clean refusal.
+    expect([400, 401, 403, 404, 422, 503]).toContain(r.status());
+  });
+});
+
+test.describe("auth service refuses anonymous callers", () => {
+  test("GET /auth/me without a token", async ({ request }) => {
+    const r = await request.get(`${T.auth}/auth/me`);
+    expect([...REFUSED, 404]).toContain(r.status());
+  });
+
+  test("login with wrong credentials is refused without saying which part was wrong", async ({ request }) => {
+    const r = await request.post(`${T.auth}/auth/login`, { data: { email: "nobody@example.invalid", password: "Wrong-password-123!" } });
+    expect([400, 401, 403, 422, 429]).toContain(r.status());
+    const body = (await r.text()).toLowerCase();
+    expect(body).not.toContain("user not found");
+    expect(body).not.toContain("no such user");
+  });
+});
+
+test.describe("rating engine", () => {
+  test("POST /rate without an API key", async ({ request }) => {
+    const r = await request.post(`${T.rating}/rate`, { data: { type: "individual" } });
+    expect([401, 503]).toContain(r.status());
+  });
+});
+
+test.describe("borrower app API refuses anonymous callers", () => {
+  for (const path of ["/api/accept-bid", "/api/request-actions", "/api/chat"]) {
+    test(`POST ${path}`, async ({ request }) => {
+      const r = await request.post(`${T.borrowerApp}${path}`, { data: {} });
+      expect([...REFUSED, 404, 405]).toContain(r.status());
+      await noLeak(await r.text());
+    });
+  }
+});
+
+test.describe("admin site API refuses anonymous callers", () => {
+  for (const path of ["/api/commission", "/api/institutions", "/api/audit", "/api/team"]) {
+    test(`GET ${path}`, async ({ request }) => {
+      const r = await request.get(`${T.admin}${path}`, { maxRedirects: 0 });
+      // Either the access gate redirects (302/303) or the API refuses.
+      expect([...REFUSED, 302, 303, 404]).toContain(r.status());
+    });
+  }
+});
