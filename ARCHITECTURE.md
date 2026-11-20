@@ -2,6 +2,13 @@
 
 _Last updated: 24 June 2026_
 
+> **Superseded direction (20 Nov 2026):** this page describes the June 2026
+> single-stack topology. The agreed target is one cell per bank; see
+> [docs/architecture/TARGET_ARCHITECTURE.md](docs/architecture/TARGET_ARCHITECTURE.md).
+> Known gaps in what is described below: no `ficium-portal/Dockerfile`, no
+> Postgres service in `docker-compose.yml`, no rating engine service, and no
+> SAML/LDAP provider in `ficium-auth`.
+
 The orchestration layer for self-hosted Ficium deployments (client-cloud and
 on-prem). It composes the portal, auth, and API services behind a single Caddy
 reverse proxy with TLS, on an isolated Docker network. In SaaS mode the services
