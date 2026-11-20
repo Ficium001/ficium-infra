@@ -208,7 +208,7 @@ reporting store. No query ever spans two cells.
 | Hard-coded hosts | Railway/Vercel URLs as config defaults in portal-api, auth, portal, borrower app | Required settings that fail closed |
 | Self-hosted stack (this repo) | `docker-compose.yml` builds `ficium-portal/Dockerfile`, which does not exist; no Postgres service despite the on-prem model; rating engine absent; SAML/LDAP are config fields only (`ficium-auth/src/providers/` is empty) | Working compose and Helm chart built from the cell images |
 | Rating engine | No callers; root container on Python 3.11 | Fold into the Institution API as a library |
-| Contract package | Installed from GitHub with a token in the Vercel install step | Publish to GitHub Packages |
+| Contract package | Borrower app installs it from GitHub with a token in the Vercel install step; `ficium-portal-api` installs it from an archive URL that 404s since `ficium-integration` went private (CI and image build broken) | npm package on GitHub Packages; Python wheel vendored and hash-pinned |
 | Admin | Segregated sites and Neon DB; one legacy direct App DB path (`sync-db.ts`) | HTTPS `/admin/v1` only |
 
 ## 10. Order of work
