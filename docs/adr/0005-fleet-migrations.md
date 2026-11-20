@@ -1,6 +1,6 @@
 # 0005 — Fleet migrations: check every cell, then one at a time
 
-- Status: Accepted (runner implemented 2026-11-20)
+- Status: Accepted (runner and schema baseline implemented 2026-11-20)
 - Date: 2026-11-20
 - Decided by: KJ
 
@@ -32,5 +32,7 @@ state.
 
 - No silent partial rollouts; the stopping point is printed per cell.
 - Destructive changes take two releases (add, then remove).
-- A new cell still cannot be built from the repo (see the target architecture
-  gap list): a schema baseline from the live Portal DB is the next step.
+- New cells are built from `db/baseline/`, a schema-only snapshot of live
+  (no rows), verified daily: a cell built from it plus the later files must
+  dump identically to live. A change made on live without a `db/` file fails
+  that check, so hand hotfixes can no longer drift silently.

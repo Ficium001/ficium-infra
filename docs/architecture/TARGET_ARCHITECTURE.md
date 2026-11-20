@@ -203,7 +203,7 @@ reporting store. No query ever spans two cells.
 |---|---|---|
 | Institution side | One `ficium-portal-api`, one Portal DB shared by all banks, isolation by RLS | Cell-aware API (one bank per deployment, audience check), per-bank databases |
 | Borrower side | Browser makes ~51 direct table queries and ~20 RPC calls via `supabase-js`; backend is 11 Vercel functions multiplexed with `?action=` to fit the Hobby 12-function limit | Borrower API (FastAPI, container, OpenAPI), built endpoint by endpoint |
-| Migrations | Ledgers on every database (`ops.schema_migration`, `admin.migration_applied`, admin `meta.schema_migration`). Portal runner is fleet-aware as of 20 Nov 2026 | **A new cell cannot be built from the repo.** Tried 20 Nov on empty Postgres: 23 of 34 base files in `ficium-portal/supabase/migrations` fail (schemas created outside the files), `049` needs Postgres 17 (`MAINTAIN`), `052` checks live data, bank tables reference `auth_portal` and `auth.users`. Next: a schema baseline from the live Portal DB, and CI that builds a cell from it on every PR |
+| Migrations | Ledgers on every database (`ops.schema_migration`, `admin.migration_applied`, admin `meta.schema_migration`). Portal runner is fleet-aware, and new cells build from a verified schema snapshot of live (`db/baseline/`, Nov 20 2026; a cell built from it matched live line for line on plain Postgres 17) | `064_api_traffic.sql` merged Nov 17 but not applied on live. Still Supabase-shaped inside the snapshot: legacy `identity.*` keys to `auth.users` (stubbed), one `pg_cron` job needing a worker, dead `institution._call_provision_user` calling a missing `http` extension |
 | Supabase coupling | `auth.uid()` in ~53 files, `pg_cron`, `pg_net`, `vault`, Storage | Auth shim exists for the Portal DB; jobs to workers; storage behind an S3 interface |
 | Hard-coded hosts | Railway/Vercel URLs as config defaults in portal-api, auth, portal, borrower app | Required settings that fail closed |
 | Self-hosted stack (this repo) | `docker-compose.yml` builds `ficium-portal/Dockerfile`, which does not exist; no Postgres service despite the on-prem model; rating engine absent; SAML/LDAP are config fields only (`ficium-auth/src/providers/` is empty) | Working compose and Helm chart built from the cell images |
@@ -214,7 +214,7 @@ reporting store. No query ever spans two cells.
 ## 10. Order of work
 
 1. ✅ Fleet-aware migration runner (`ficium-portal-api/scripts/migrate.py`).
-2. Schema baseline for new cells, plus CI that builds a cell from scratch.
+2. ✅ Schema baseline for new cells, plus CI that builds a cell from it and diffs it against live (daily and on every PR touching `db/`).
 3. Cell-aware Institution API: one bank per deployment, audience check,
    single connection door, cross-bank tests.
 4. Marketplace hub split out of the Institution API.
