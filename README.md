@@ -2,6 +2,18 @@
 
 Orchestration layer for the Ficium institution portal platform.
 
+**Target architecture (agreed Nov 2026):** one cell per bank (own API, database
+and key), segregated admin, a shared marketplace hub, everything API-driven and
+portable. See [docs/architecture/TARGET_ARCHITECTURE.md](docs/architecture/TARGET_ARCHITECTURE.md)
+and the decision records in [docs/adr/](docs/adr/README.md).
+
+> **Status, 20 Nov 2026:** the self-hosted stack below does not start yet.
+> `docker-compose.yml` builds `ficium-portal/Dockerfile`, which does not exist;
+> there is no Postgres service for the on-prem model; the rating engine is not
+> included; and `AUTH_PROVIDER=saml|ldap` are configuration fields only, with no
+> provider implemented in `ficium-auth`. The gap list is in the target
+> architecture, section 9.
+
 ## Architecture
 
 ```
