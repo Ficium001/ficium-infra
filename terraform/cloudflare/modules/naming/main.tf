@@ -29,11 +29,11 @@ variable "banks" {
 
 locals {
   suffix = var.env == "prd" ? "" : "-${var.env}"
-  host   = { for k in ["app", "portal", "admin-app", "admin-portal", "api", "auth"] : k => "${k}${local.suffix}.${var.domain}" }
+  host   = { for k in ["app", "portal", "admin-app", "admin-portal", "auth"] : k => "${k}${local.suffix}.${var.domain}" }
 }
 
 output "frontends" {
-  description = "Static sites, served by Workers (custom domains set by wrangler)."
+  description = "Static sites on Workers. app also serves the borrower API at /api/* (same origin)."
   value = {
     app    = local.host["app"]
     portal = local.host["portal"]
@@ -41,7 +41,7 @@ output "frontends" {
 }
 
 output "admin" {
-  description = "Admin sites: always behind Cloudflare Access."
+  description = "Admin sites: always behind Cloudflare Access. /api/* and /auth/* go to the admin API and ficium-auth."
   value = {
     admin_app    = local.host["admin-app"]
     admin_portal = local.host["admin-portal"]
@@ -49,9 +49,9 @@ output "admin" {
 }
 
 output "apis" {
-  description = "Origins reached through the Tunnel. Never cached."
+  description = "API-only hostnames, reached through the Tunnel. Never cached."
   value = merge(
-    { api = local.host["api"], auth = local.host["auth"] },
+    { auth = local.host["auth"] },
     { for b in var.banks : "cell_${b}" => "${b}-api${local.suffix}.${var.domain}" },
   )
 }

@@ -17,11 +17,15 @@ module "uat" {
 locals {
   zone_id = cloudflare_zone.ficium.id
 
-  api_hosts = concat(values(module.prd.apis), values(module.uat.apis))
-  uat_hosts = concat(values(module.uat.apis), values(module.uat.frontends), values(module.uat.admin))
+  api_hosts   = concat(values(module.prd.apis), values(module.uat.apis))
+  app_hosts   = [module.prd.frontends["app"], module.uat.frontends["app"]]
+  admin_hosts = concat(values(module.prd.admin), values(module.uat.admin))
+  uat_hosts   = concat(values(module.uat.apis), values(module.uat.frontends), values(module.uat.admin))
 
   # Wirefilter set literal: {"a.ficium.net" "b.ficium.net"}
   api_set   = "{${join(" ", [for h in local.api_hosts : "\"${h}\""])}}"
+  app_set   = "{${join(" ", [for h in local.app_hosts : "\"${h}\""])}}"
+  admin_set = "{${join(" ", [for h in local.admin_hosts : "\"${h}\""])}}"
   auth_set  = "{\"${module.prd.apis["auth"]}\" \"${module.uat.apis["auth"]}\"}"
   owasp_set = "{${join(" ", [for h in(var.owasp_on_prd ? concat(local.uat_hosts, values(module.prd.apis), values(module.prd.frontends), values(module.prd.admin)) : local.uat_hosts) : "\"${h}\""])}}"
 }

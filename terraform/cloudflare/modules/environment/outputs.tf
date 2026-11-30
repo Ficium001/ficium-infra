@@ -8,6 +8,7 @@ output "tunnel_token" {
   sensitive   = true
 }
 
-output "routed_hostnames" {
-  value = local.routed
+output "ingress" {
+  description = "What the Tunnel serves: hostname, path, origin."
+  value       = local.ingress
 }

@@ -22,7 +22,7 @@ variable "tester_emails" {
 }
 
 output "tunnel_id" { value = module.env.tunnel_id }
-output "routed_hostnames" { value = module.env.routed_hostnames }
+output "ingress" { value = module.env.ingress }
 output "tunnel_token" {
   value     = module.env.tunnel_token
   sensitive = true

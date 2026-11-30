@@ -12,10 +12,23 @@ work is the one-off bootstrap below.
 
 Hostnames are generated in `modules/naming` and nowhere else.
 
-Frontends are not in Terraform: each app repo deploys its static build to
-Workers with `wrangler deploy --env uat|prd`, and wrangler's
-`routes = [{ pattern = "app-uat.ficium.net", custom_domain = true }]` creates
-that hostname's DNS record and certificate.
+Frontends are deployed from each app repo with wrangler (static assets, no
+code). The borrower app and admin Workers attach by **route**
+(`app-uat.ficium.net/*`); Terraform creates their proxied CNAME to the Tunnel
+and Worker-less routes for `/api/*` (and `/auth/*` on admin hosts), so those
+paths reach the Tunnel, which routes by hostname and path. The portal Worker
+uses a custom domain, which wrangler creates.
+
+| Host | Worker serves | Tunnel serves |
+|---|---|---|
+| `app<sfx>` | the SPA | `/api/*` → borrower API |
+| `admin-app<sfx>`, `admin-portal<sfx>` | the SPA | `/api/*` → that site's admin API, `/auth/*` → ficium-auth |
+| `portal<sfx>` | the SPA (custom domain) | — |
+| `auth<sfx>`, `<bank>-api<sfx>` | — | all of it |
+
+Admin hosts are entirely behind Access, `/api` included. Before cutover,
+the Supabase cron that calls the admin `outbox-dispatch` endpoint needs an
+Access service token (or a path-scoped bypass); it has its own secret too.
 
 ## Bootstrap (KJ, once, about an hour)
 

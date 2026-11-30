@@ -37,8 +37,8 @@ resource "cloudflare_ruleset" "ratelimit" {
 
   rules = [
     {
-      description = "ficium-auth: every POST (sign-in, MFA, reset), per IP"
-      expression  = "http.host in ${local.auth_set} and http.request.method eq \"POST\""
+      description = "ficium-auth: every POST (sign-in, MFA, reset), direct or via an admin host's /auth, per IP"
+      expression  = "http.request.method eq \"POST\" and (http.host in ${local.auth_set} or (http.host in ${local.admin_set} and starts_with(http.request.uri.path, \"/auth/\")))"
       action      = "block"
       enabled     = true
       ratelimit = {
@@ -49,8 +49,8 @@ resource "cloudflare_ruleset" "ratelimit" {
       }
     },
     {
-      description = "Borrower API OTP send/verify, per IP"
-      expression  = "http.host in {\"${module.prd.apis["api"]}\" \"${module.uat.apis["api"]}\"} and http.request.uri.path contains \"/otp\""
+      description = "Borrower API OTP send/verify (app host /api, path or query), per IP"
+      expression  = "http.host in ${local.app_set} and starts_with(http.request.uri.path, \"/api/\") and lower(http.request.uri) contains \"otp\""
       action      = "block"
       enabled     = true
       ratelimit = {
@@ -73,8 +73,8 @@ resource "cloudflare_ruleset" "cache" {
 
   rules = [
     {
-      description       = "Bypass cache on every API hostname"
-      expression        = "http.host in ${local.api_set}"
+      description       = "Bypass cache on every API hostname and every /api/ or /auth/ path"
+      expression        = "http.host in ${local.api_set} or starts_with(http.request.uri.path, \"/api/\") or starts_with(http.request.uri.path, \"/auth/\")"
       action            = "set_cache_settings"
       action_parameters = { cache = false }
       enabled           = true

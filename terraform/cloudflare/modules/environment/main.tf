@@ -1,9 +1,15 @@
-# One environment (uat or prd): its Tunnel to Railway, the DNS records that
-# point API hostnames at the Tunnel, and its Access applications.
+# One environment (uat or prd): its Tunnel to Railway, the DNS records and
+# Worker route exclusions that send API traffic through it, and its Access
+# applications.
+#
+# Pages and their APIs share an origin: app<suffix>.ficium.net/api/* goes to
+# the borrower API, and admin-*<suffix>.ficium.net/{api,auth}/* go to that
+# site's admin API and to ficium-auth. The static Worker is attached by route
+# (in each app repo's wrangler.jsonc); the exclusions below let those paths
+# fall through to the Tunnel. No CORS, CSP stays 'self'.
 #
 # Zone-wide rulesets (WAF, rate limits, cache) are NOT here: Cloudflare allows
-# one ruleset per phase per zone, so they live in ../../zone and cover every
-# environment's hostnames.
+# one ruleset per phase per zone, so they live in ../../zone.
 
 terraform {
   required_providers {
@@ -18,19 +24,35 @@ module "names" {
 }
 
 locals {
-  apis = module.names.apis
+  f = module.names.frontends
+  a = module.names.admin
 
-  # Only hostnames that have an origin on Railway get a Tunnel route and a DNS
-  # record. A service that does not exist yet (e.g. the borrower API while it
-  # is still Vercel functions) is simply left out of var.origins.
-  routed = { for k, h in local.apis : k => h if contains(keys(var.origins), k) }
+  # Every path the Tunnel serves: hostname, optional path regex, origin key.
+  candidate_ingress = concat(
+    [{ hostname = module.names.apis["auth"], path = null, origin = "auth" }],
+    [for b in var.banks : { hostname = module.names.apis["cell_${b}"], path = null, origin = "cell_${b}" }],
+    [
+      { hostname = local.f["app"], path = "^/api/", origin = "borrower_api" },
+      { hostname = local.a["admin_app"], path = "^/api/", origin = "admin_app_api" },
+      { hostname = local.a["admin_app"], path = "^/auth/", origin = "auth" },
+      { hostname = local.a["admin_portal"], path = "^/api/", origin = "admin_portal_api" },
+      { hostname = local.a["admin_portal"], path = "^/auth/", origin = "auth" },
+    ],
+  )
 
-  # Staff-only: the admin sites, in every environment.
-  staff_gated = module.names.admin
+  # Only what has an origin on Railway is routed. A service that does not
+  # exist yet is simply left out of var.origins.
+  ingress = [for r in local.candidate_ingress : r if contains(keys(var.origins), r.origin)]
 
-  # Testers (staff + invited bank testers): the UAT frontends. Production
-  # frontends are public.
-  tester_gated = var.env == "prd" ? {} : module.names.frontends
+  # One proxied CNAME to the tunnel per hostname. For app/admin hosts the
+  # static Worker's route sits on top of it.
+  tunnel_hosts = toset([for r in local.ingress : r.hostname])
+
+  # "^/api/" -> "app-uat.ficium.net/api/*": routes with no Worker.
+  bypass_routes = { for r in local.ingress : "${r.hostname}${trimprefix(r.path, "^")}*" => r if r.path != null }
+
+  staff_gated  = local.a
+  tester_gated = var.env == "prd" ? {} : local.f
 }
 
 # ---------------------------------------------------------------- Tunnel ---
@@ -47,9 +69,10 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "this" {
 
   config = {
     ingress = concat(
-      [for k, h in local.routed : {
-        hostname = h
-        service  = var.origins[k]
+      [for r in local.ingress : {
+        hostname = r.hostname
+        path     = r.path
+        service  = var.origins[r.origin]
         # Plain HTTP is inside Railway's private network only; the public
         # leg (visitor to Cloudflare to cloudflared) is TLS end to end.
         origin_request = { connect_timeout = 10 }
@@ -65,8 +88,8 @@ data "cloudflare_zero_trust_tunnel_cloudflared_token" "this" {
   tunnel_id  = cloudflare_zero_trust_tunnel_cloudflared.this.id
 }
 
-resource "cloudflare_dns_record" "api" {
-  for_each = local.routed
+resource "cloudflare_dns_record" "tunnel" {
+  for_each = local.tunnel_hosts
 
   zone_id = var.zone_id
   name    = each.value
@@ -74,7 +97,16 @@ resource "cloudflare_dns_record" "api" {
   content = "${cloudflare_zero_trust_tunnel_cloudflared.this.id}.cfargotunnel.com"
   proxied = true
   ttl     = 1
-  comment = "ficium-${var.env} ${each.key} via tunnel (terraform)"
+  comment = "ficium-${var.env} via tunnel (terraform)"
+}
+
+# Routes with no Worker: these paths skip the static Worker and reach the
+# Tunnel. The Worker's own route (host/*) is set by wrangler.
+resource "cloudflare_workers_route" "bypass" {
+  for_each = local.bypass_routes
+
+  zone_id = var.zone_id
+  pattern = each.key
 }
 
 # ---------------------------------------------------------------- Access ---
@@ -97,6 +129,8 @@ resource "cloudflare_zero_trust_access_policy" "testers" {
   include          = [for e in distinct(concat(var.staff_emails, var.tester_emails)) : { email = { email = e } }]
 }
 
+# Access covers the whole admin host, /api and /auth included: the admin
+# API and ficium-auth are reached only by staff who passed Access.
 resource "cloudflare_zero_trust_access_application" "staff" {
   for_each = local.staff_gated
 

@@ -77,12 +77,21 @@ Data protection and connectivity also favour Singapore:
 | Service | Production | UAT |
 |---|---|---|
 | Borrower app | `app.ficium.net` | `app-uat.ficium.net` |
-| Borrower API | `api.ficium.net` | `api-uat.ficium.net` |
+| Borrower API | `app.ficium.net/api/*` (same origin) | `app-uat.ficium.net/api/*` |
 | Identity (ficium-auth) | `auth.ficium.net` | `auth-uat.ficium.net` |
 | Bank portal | `portal.ficium.net` | `portal-uat.ficium.net` |
 | Bank cell API, per bank | `<bank>-api.ficium.net` | `<bank>-api-uat.ficium.net` |
 | App admin | `admin-app.ficium.net` | `admin-app-uat.ficium.net` |
 | Portal admin | `admin-portal.ficium.net` | `admin-portal-uat.ficium.net` |
+
+A page and its API share an origin wherever the page calls its own API: the
+borrower app's `/api/*` goes to the borrower API, and each admin site's
+`/api/*` and `/auth/*` go to that site's admin API and to ficium-auth. The
+static Worker is attached by route, Worker-less routes let those paths fall
+through to the Tunnel, and `cloudflared` routes by hostname and path. No CORS
+is opened and every CSP stays `connect-src 'self'` for these calls. The bank
+portal calls ficium-auth and its cell cross-origin, so it uses a custom
+domain.
 
 `<bank>.portal.ficium.net` from the target architecture would need Advanced
 Certificate Manager. Routing by `<bank>-api` gives the same isolation with the
