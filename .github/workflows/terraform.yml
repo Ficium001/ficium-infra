@@ -1,0 +1,35 @@
+name: Terraform
+
+# Format and validate every Cloudflare stack on each change. No credentials:
+# plan and apply run from a workstation through Doppler until GitHub Team
+# (environment-scoped secrets on private repos) is in place.
+
+on:
+  pull_request:
+    paths: ["terraform/**", ".github/workflows/terraform.yml"]
+  push:
+    branches: [main]
+    paths: ["terraform/**", ".github/workflows/terraform.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: fmt + validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        stack: [zone, envs/uat, envs/prd]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # TODO: pin to a commit SHA like the other workflows.
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+      - run: terraform fmt -check -recursive terraform/cloudflare
+      - working-directory: terraform/cloudflare/${{ matrix.stack }}
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate

@@ -10,3 +10,11 @@ node_modules/
 __pycache__/
 *.pyc
 .DS_Store
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+backend.hcl
+crash.log
+# Lock files: generated on first real init (all platforms), then committed

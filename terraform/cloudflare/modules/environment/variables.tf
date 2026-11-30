@@ -1,0 +1,47 @@
+variable "account_id" {
+  description = "Cloudflare account id (not secret)."
+  type        = string
+}
+
+variable "zone_id" {
+  description = "Zone id of ficium.net (not secret)."
+  type        = string
+}
+
+variable "env" {
+  type = string
+}
+
+variable "banks" {
+  description = "Bank cells in this environment, e.g. [\"mcb\"]."
+  type        = list(string)
+  default     = []
+}
+
+variable "origins" {
+  description = <<-EOT
+    Map of API key (api, auth, cell_<bank>) to its Railway private URL,
+    e.g. { auth = "http://ficium-auth.railway.internal:8080" }.
+    Services must listen on "::" (Railway private networking is IPv6).
+  EOT
+  type        = map(string)
+  validation {
+    condition     = alltrue([for u in values(var.origins) : can(regex("^http://[a-z0-9-]+\\.railway\\.internal:[0-9]+$", u))])
+    error_message = "Origins must be Railway private URLs: http://<service>.railway.internal:<port>."
+  }
+}
+
+variable "staff_emails" {
+  description = "Ficium staff allowed through Access to the admin sites."
+  type        = list(string)
+  validation {
+    condition     = length(var.staff_emails) > 0
+    error_message = "At least one staff email is required, or the admin sites lock everyone out."
+  }
+}
+
+variable "tester_emails" {
+  description = "Invited UAT testers (e.g. MCB). Ignored in prd."
+  type        = list(string)
+  default     = []
+}
