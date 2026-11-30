@@ -2,7 +2,7 @@
 bucket                      = "ficium-tfstate"
 key                         = "cloudflare/zone.tfstate"
 region                      = "auto"
-endpoints                   = { s3 = "https://REPLACE_ACCOUNT_ID.r2.cloudflarestorage.com" }
+endpoints                   = { s3 = "https://428ea87520c8e9e165626ee87159965c.r2.cloudflarestorage.com" }
 use_path_style              = true
 use_lockfile                = true
 skip_credentials_validation = true

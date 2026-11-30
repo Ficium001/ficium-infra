@@ -1,0 +1,80 @@
+name: Terraform plan / apply (Cloudflare)
+
+# Plan runs on every PR that touches terraform/. Apply runs only by hand
+# (Actions > this workflow > Run workflow), from main, one stack at a time,
+# inside a GitHub environment so production can carry its own secrets and
+# protection rules.
+#
+# Secrets (per environment cloudflare-uat / cloudflare-prd, from Doppler):
+#   CLOUDFLARE_API_TOKEN   scoped token (README bootstrap step 7)
+#   R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY   state bucket token (step 6)
+# Environment secrets on a private repo need GitHub Team.
+
+on:
+  pull_request:
+    paths: ["terraform/cloudflare/**"]
+  workflow_dispatch:
+    inputs:
+      stack:
+        description: "Stack to apply"
+        required: true
+        type: choice
+        options: [zone, envs/uat, envs/prd]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-cloudflare
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.event_name == 'pull_request'
+    name: plan (${{ matrix.stack }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: cloudflare-uat
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: [zone, envs/uat]
+    defaults:
+      run:
+        working-directory: terraform/cloudflare/${{ matrix.stack }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # TODO: pin to a commit SHA like the other workflows.
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+      - run: cp backend.hcl.example backend.hcl
+      - run: terraform init -input=false -backend-config=backend.hcl
+      - run: terraform plan -input=false -lock-timeout=5m -no-color
+
+  apply:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    name: apply (${{ inputs.stack }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ inputs.stack == 'envs/prd' && 'cloudflare-prd' || 'cloudflare-uat' }}
+    defaults:
+      run:
+        working-directory: terraform/cloudflare/${{ inputs.stack }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+      - run: cp backend.hcl.example backend.hcl
+      - run: terraform init -input=false -backend-config=backend.hcl
+      - run: terraform plan -input=false -lock-timeout=5m -no-color -out=tfplan
+      - run: terraform apply -input=false -lock-timeout=5m -no-color tfplan

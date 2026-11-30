@@ -1,3 +1,3 @@
 # Not secret: ids are identifiers, not credentials. Fill in after bootstrap.
-account_id = "REPLACE_cloudflare_account_id"
-zone_id    = "REPLACE_ficium_net_zone_id"
+account_id = "428ea87520c8e9e165626ee87159965c"
+zone_id    = "40a4499699d2cd84796e07ccd8ffcf77"

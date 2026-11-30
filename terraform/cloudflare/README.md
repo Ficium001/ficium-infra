@@ -53,8 +53,12 @@ Access service token (or a path-scoped bypass); it has its own secret too.
 8. Put both tokens in Doppler (`cloudflare-terraform` project):
    `CLOUDFLARE_API_TOKEN`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`
    (the R2 token pair). Never in this repo.
-9. Put the account id and zone id in the three `terraform.tfvars` files
-   (identifiers, not secrets).
+9. ~~Put the account id and zone id in the three `terraform.tfvars` files.~~
+   Done: account `428ea875…`, zone `40a44996…` (identifiers, not secrets).
+10. GitHub → ficium-infra → Settings → Environments: create `cloudflare-uat`
+    and `cloudflare-prd`, each with `CLOUDFLARE_API_TOKEN`,
+    `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`. Plans then run on every PR;
+    apply from Actions → "Terraform plan / apply" → Run workflow.
 
 ## First apply
 
