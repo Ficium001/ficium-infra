@@ -3,14 +3,16 @@ account_id = "428ea87520c8e9e165626ee87159965c"
 zone_id    = "40a4499699d2cd84796e07ccd8ffcf77"
 banks      = ["mcb"]
 
-# Railway private URLs in project ficium-uat. Ports: check each service's
-# PORT. Leave out a service until it is deployed there.
+# Railway private URLs. UAT is the existing Singapore project
+# (cheerful-fascination, to be renamed ficium-uat), which already runs
+# ficium-auth and ficium-portal-api against today's databases. Ports are
+# what each service listens on: FastAPI services 8000, Node services 8080.
 origins = {
   borrower_api     = "http://ficium-api.railway.internal:8080"
-  auth             = "http://ficium-auth.railway.internal:8080"
+  auth             = "http://ficium-auth.railway.internal:8000"
   admin_app_api    = "http://admin-app-api.railway.internal:8080"
   admin_portal_api = "http://admin-portal-api.railway.internal:8080"
-  cell_mcb         = "http://ficium-portal-api.railway.internal:8080"
+  cell_mcb         = "http://ficium-portal-api.railway.internal:8000"
 }
 
 staff_emails  = ["kishan.jeebun@ficium.net"]
