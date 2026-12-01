@@ -58,6 +58,15 @@ real customer data, move to Doppler Team for per-environment access and longer a
 → copy → Doppler config → **Import** (paste .env) → save. For Vercel: `vercel env pull` → import → delete the
 local file. Only after the import is complete, add the Doppler → Railway sync, which then owns those variables.
 
+### Cloudflare Access service tokens (machine callers)
+One token per caller, each valid for one path only (`terraform/cloudflare/modules/environment/machine_access.tf`),
+from `terraform output machine_tokens`. Kept in Doppler `ficium-tunnel/<env>` as the reference copy, plus:
+
+| Token | Caller's store |
+|---|---|
+| `outbox_dispatch` | App DB Supabase Vault: `admin_outbox_cf_access_id`, `admin_outbox_cf_access_secret` |
+| `keepalive` (UAT only) | GitHub Actions secrets on `ficium`: `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET` |
+
 ### `ficium-tunnel`
 `TUNNEL_TOKEN` (S). Lets a connector serve that environment's hostnames. One per environment, from
 `terraform output tunnel_token` or Zero Trust → Networks → Tunnels.
@@ -96,6 +105,8 @@ may ever be added here (it's a browser-only app).
 |---|---|---|
 | `APP_DB_SYNC_URL`, `ADMIN_DB_WORKER_URL` | S | Connection strings with passwords. |
 | `CRON_SECRET` | S | Also in Supabase Vault as `admin_outbox_cron_secret`. Own value, not the app's. |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | S | App config only. R2 API token scoped to bucket `ficium-media-<env>`, Object Read & Write. Replaces Vercel Blob (`BLOB_STORE_ID`, delete after cutover). |
+| `R2_ACCOUNT_ID`, `R2_BUCKET`, `MEDIA_PUBLIC_URL` | C | App config only. `MEDIA_PUBLIC_URL` = `https://media<suffix>.ficium.net`. |
 | `ADMIN_DB_API_URL`, `FICIUM_AUTH_URL`, `STAFF_EMAIL_DOMAIN`, `APP_DB_CA_CERT` | C | The CA cert is public. |
 | `VITE_ADMIN_SITE` | P | |
 
