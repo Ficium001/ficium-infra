@@ -134,6 +134,27 @@ resource "cloudflare_zero_trust_access_policy" "testers" {
 
 # Access covers the whole admin host, /api and /auth included: the admin
 # API and ficium-auth are reached only by staff who passed Access.
+# Sign-in is One-time PIN only. Without an explicit list Cloudflare chooses
+# the login method itself, which sent visitors to the Cloudflare dashboard
+# login. The PIN method is account-wide and created once in Zero Trust.
+data "cloudflare_zero_trust_access_identity_providers" "all" {
+  account_id = var.account_id
+}
+
+locals {
+  otp_idps = [for p in data.cloudflare_zero_trust_access_identity_providers.all.result : p.id if p.type == "onetimepin"]
+}
+
+resource "terraform_data" "otp_required" {
+  input = local.otp_idps
+  lifecycle {
+    precondition {
+      condition     = length(local.otp_idps) == 1
+      error_message = "Add One-time PIN under Zero Trust > Settings > Authentication > Login methods."
+    }
+  }
+}
+
 resource "cloudflare_zero_trust_access_application" "staff" {
   for_each = local.staff_gated
 
@@ -144,6 +165,7 @@ resource "cloudflare_zero_trust_access_application" "staff" {
   session_duration          = var.env == "prd" ? "1h" : "8h"
   app_launcher_visible      = false
   auto_redirect_to_identity = true
+  allowed_idps              = local.otp_idps
   policies                  = [{ id = cloudflare_zero_trust_access_policy.staff.id, precedence = 1 }]
 }
 
@@ -157,5 +179,6 @@ resource "cloudflare_zero_trust_access_application" "testers" {
   session_duration          = "8h"
   app_launcher_visible      = false
   auto_redirect_to_identity = true
+  allowed_idps              = local.otp_idps
   policies                  = [{ id = cloudflare_zero_trust_access_policy.testers[0].id, precedence = 1 }]
 }
