@@ -5,8 +5,8 @@ platforms receive values only through Doppler syncs. Generated from a scan of ev
 
 ## Rules
 
-1. **Doppler is the source of truth.** Layout `<project>/<config>`, configs `dev`, `stg`, `prd`. Edit in Doppler,
-   let the sync push. A value edited in Vercel/Railway is overwritten and is a finding.
+1. **Doppler is the source of truth.** Layout `<project>/<config>`, configs `dev` (local), `uat`, `prd`. Edit in
+   Doppler, let the sync push. A value edited in Railway/Cloudflare/GitHub is overwritten and is a finding.
 2. **`VITE_*` is public.** Vite inlines any `VITE_*` variable the browser code references into the JS bundle.
    Only URLs and the Supabase *publishable* key may carry the prefix. CI on `ficium` blocks secret-looking
    `VITE_` names (PR #111); copy that guard to `ficium-portal` and `ficium-admin`.
@@ -15,20 +15,55 @@ platforms receive values only through Doppler syncs. Generated from a scan of ev
 4. **Rotate every 90 days** (FSC), immediately on suspicion, and when anyone with access leaves.
 5. **Generate** with `openssl rand -hex 32` unless a provider issues the key.
 
+## UAT and production segregation (ADR 0007)
+
+Every layer is separate, so a leaked or mistaken UAT value can never open production:
+
+| Layer | UAT | Production |
+|---|---|---|
+| Doppler config | `<project>/uat` | `<project>/prd` |
+| Values | Today's keys (today's databases are UAT) | **Generated new. Never copied from UAT, never copied to UAT** |
+| Railway | project `ficium-uat` (was `cheerful-fascination`), Singapore | project `ficium-prd`, Singapore |
+| Supabase | today's App DB + Portal DB | new projects in a **separate Supabase organisation** (own members, billing, audit) |
+| Neon (admin DBs) | `*-uat` | `*-prd` |
+| Vendor keys | one UAT key per vendor | one production key per vendor: AWS IAM user, Anthropic workspace, Resend API key, Twilio subaccount |
+| Signing keys | UAT JWT, MFA, HMAC, cron keys | own production set |
+| Who can deploy | merge to `main` | release tag + GitHub environment approval |
+| Data | synthetic only | real |
+
+Each Doppler sync connects **one config to one target** (e.g. `ficium-auth/uat` → Railway `ficium-uat` / `ficium-auth`).
+There is no sync from a `uat` config to anything in `ficium-prd`, or the reverse. Review syncs whenever one is added.
+
+Doppler's Developer plan cannot restrict *who* sees `prd`. Before a second person gets Doppler access, or before
+real customer data, move to Doppler Team for per-environment access and longer audit logs.
+
 ## Doppler projects
 
-| Doppler project | Deploys to | Sync |
+| Doppler project | Configs | Sync targets |
 |---|---|---|
-| `ficium-app` | Vercel `ficium` (borrower app + its serverless API) | Doppler → Vercel |
-| `ficium-portal` | Vercel `ficium-portal` (public config only) | Doppler → Vercel |
-| `ficium-admin` | Vercel `ficium-admin` (exists: `ficium-admin/prd`) | Doppler → Vercel |
-| `ficium-portal-api` | Railway | Doppler → Railway |
-| `ficium-auth` | Railway | Doppler → Railway |
-| `ficium-rating-engine` | Railway | Doppler → Railway |
-| `github-ci` | GitHub Actions **and** Dependabot secrets on `ficium-portal-api` | Doppler → GitHub (check Dependabot is covered; if not, set those two by hand from Doppler) |
-| `ficiumdev` | Local agent only (`dev` config) | Doppler CLI `doppler run` |
+| `ficium-app` | `uat`, `prd` | Railway `ficium-api` (borrower API) in each environment's project; `VITE_*` values feed the Cloudflare frontend deploy |
+| `ficium-portal` | `uat`, `prd` | Cloudflare frontend deploy only (public config) |
+| `ficium-admin` | `uat_app`, `uat_portal`, `prd_app`, `prd_portal` (branch configs) | Railway `admin-app-api` / `admin-portal-api` |
+| `ficium-portal-api` | `uat`, `prd` (one config per bank cell later: `prd_mcb`, …) | Railway `ficium-portal-api` |
+| `ficium-auth` | `uat`, `prd` | Railway `ficium-auth` |
+| `ficium-tunnel` | `uat`, `prd` | Railway `cloudflared`: `TUNNEL_TOKEN` only |
+| `ficium-rating-engine` | `uat`, `prd` | Railway `ficium-rating-engine` (move from US West to Singapore) |
+| `cloudflare-terraform` | `prd` (account-wide admin keys) | GitHub environments `cloudflare-uat`, `cloudflare-prd` on `ficium-infra` |
+| `github-ci` | `ci` | GitHub Actions / Dependabot secrets on `ficium-portal-api` |
+| `ficiumdev` | `dev` | Local agent only (`doppler run`) |
 | — | `ficium-infra` self-host compose: generated per customer deployment by `scripts/generate-secrets.sh`, never in Ficium's Doppler | — |
 | — | **Supabase Vault** (DB-side copies, e.g. `admin_outbox_cron_secret`, marketplace sync URL/secret) | Manual: update in the same change as Doppler |
+
+**Moving existing values into Doppler without exposing them:** Railway → service → Variables → **Raw Editor**
+→ copy → Doppler config → **Import** (paste .env) → save. For Vercel: `vercel env pull` → import → delete the
+local file. Only after the import is complete, add the Doppler → Railway sync, which then owns those variables.
+
+### `ficium-tunnel`
+`TUNNEL_TOKEN` (S). Lets a connector serve that environment's hostnames. One per environment, from
+`terraform output tunnel_token` or Zero Trust → Networks → Tunnels.
+
+### `ficium-admin` (Railway admin APIs)
+`ADMIN_SITE` (C, `app` | `portal`) and `PORT` (C) per branch config, plus the secrets below.
 
 Legend: **S** secret · **C** config (not secret, still lives in Doppler) · **P** public by design.
 
