@@ -29,7 +29,10 @@ locals {
 
   # Every path the Tunnel serves: hostname, optional path regex, origin key.
   candidate_ingress = concat(
-    [{ hostname = module.names.apis["auth"], path = null, origin = "auth" }],
+    [
+      { hostname = module.names.apis["auth"], path = null, origin = "auth" },
+      { hostname = module.names.apis["portal_api"], path = null, origin = "portal_api" },
+    ],
     [for b in var.banks : { hostname = module.names.apis["cell_${b}"], path = null, origin = "cell_${b}" }],
     [
       { hostname = local.f["app"], path = "^/api/", origin = "borrower_api" },

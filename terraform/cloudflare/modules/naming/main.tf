@@ -18,7 +18,7 @@ variable "domain" {
 }
 
 variable "banks" {
-  description = "Bank cell keys, e.g. [\"mcb\"]. Each gets <bank>-api<suffix>."
+  description = "Banks with their OWN cell (API + database), e.g. [\"mcb\"]. Each gets <bank>-api<suffix>. Empty while every bank is served by the shared portal API."
   type        = list(string)
   default     = []
   validation {
@@ -29,7 +29,7 @@ variable "banks" {
 
 locals {
   suffix = var.env == "prd" ? "" : "-${var.env}"
-  host   = { for k in ["app", "portal", "admin-app", "admin-portal", "auth"] : k => "${k}${local.suffix}.${var.domain}" }
+  host   = { for k in ["app", "portal", "admin-app", "admin-portal", "auth", "portal-api"] : k => "${k}${local.suffix}.${var.domain}" }
 }
 
 output "frontends" {
@@ -51,7 +51,9 @@ output "admin" {
 output "apis" {
   description = "API-only hostnames, reached through the Tunnel. Never cached."
   value = merge(
-    { auth = local.host["auth"] },
+    # portal_api: the shared institution API serving every bank until banks
+    # move to their own cells; cell_<bank>: one per bank once they do.
+    { auth = local.host["auth"], portal_api = local.host["portal-api"] },
     { for b in var.banks : "cell_${b}" => "${b}-api${local.suffix}.${var.domain}" },
   )
 }

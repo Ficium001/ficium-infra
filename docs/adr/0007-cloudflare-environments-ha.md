@@ -80,7 +80,8 @@ Data protection and connectivity also favour Singapore:
 | Borrower API | `app.ficium.net/api/*` (same origin) | `app-uat.ficium.net/api/*` |
 | Identity (ficium-auth) | `auth.ficium.net` | `auth-uat.ficium.net` |
 | Bank portal | `portal.ficium.net` | `portal-uat.ficium.net` |
-| Bank cell API, per bank | `<bank>-api.ficium.net` | `<bank>-api-uat.ficium.net` |
+| Institution (portal) API, shared by every bank today | `portal-api.ficium.net` | `portal-api-uat.ficium.net` |
+| Bank cell API, once a bank has its own cell | `<bank>-api.ficium.net` | `<bank>-api-uat.ficium.net` |
 | App admin | `admin-app.ficium.net` | `admin-app-uat.ficium.net` |
 | Portal admin | `admin-portal.ficium.net` | `admin-portal-uat.ficium.net` |
 
@@ -150,6 +151,14 @@ Cloudflare configuration lives in `terraform/cloudflare/` in this repo:
 State is kept in a private R2 bucket. No change is made in the dashboard
 except the bootstrap steps in `terraform/cloudflare/README.md`. Secrets stay
 in Doppler, never in Cloudflare or Terraform variables files.
+
+### 8. One portal for every bank
+
+The bank portal is one site and one build for all institutions. The bank is decided at sign-in, never by the
+portal's address: today every bank is served by the shared `portal-api`. When a bank moves to its own cell, the
+ficium-auth token carries that bank's cell API address; the portal accepts only `https://<bank>-api[-uat].ficium.net`
+and calls it, and **each cell API rejects any token issued for another institution**. That check in the API, not
+the routing in the browser, is the isolation guarantee.
 
 ## Recovery targets (to be confirmed by KJ)
 

@@ -9,12 +9,12 @@ variable "zone_id" {
 
 variable "prd_banks" {
   type    = list(string)
-  default = ["mcb"]
+  default = []
 }
 
 variable "uat_banks" {
   type    = list(string)
-  default = ["mcb"]
+  default = []
 }
 
 variable "hsts_max_age" {

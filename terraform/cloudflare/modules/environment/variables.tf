@@ -21,14 +21,14 @@ variable "banks" {
 variable "origins" {
   description = <<-EOT
     Origin key to its Railway private URL. Keys: borrower_api, auth,
-    admin_app_api, admin_portal_api, cell_<bank>. Leave out what is not
+    portal_api, admin_app_api, admin_portal_api, cell_<bank>. Leave out what is not
     deployed yet. e.g. { auth = "http://ficium-auth.railway.internal:8080" }.
     Services must listen on "::" (Railway private networking is IPv6).
   EOT
   type        = map(string)
   validation {
-    condition     = alltrue([for k in keys(var.origins) : can(regex("^(borrower_api|auth|admin_app_api|admin_portal_api|cell_[a-z][a-z0-9]{1,15})$", k))])
-    error_message = "Unknown origin key. Use borrower_api, auth, admin_app_api, admin_portal_api or cell_<bank>."
+    condition     = alltrue([for k in keys(var.origins) : can(regex("^(borrower_api|auth|portal_api|admin_app_api|admin_portal_api|cell_[a-z][a-z0-9]{1,15})$", k))])
+    error_message = "Unknown origin key. Use borrower_api, auth, portal_api, admin_app_api, admin_portal_api or cell_<bank>."
   }
   validation {
     condition     = alltrue([for u in values(var.origins) : can(regex("^http://[a-z0-9-]+\\.railway\\.internal:[0-9]+$", u))])
