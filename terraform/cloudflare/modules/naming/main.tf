@@ -29,7 +29,7 @@ variable "banks" {
 
 locals {
   suffix = var.env == "prd" ? "" : "-${var.env}"
-  host   = { for k in ["app", "portal", "admin-app", "admin-portal", "auth", "portal-api"] : k => "${k}${local.suffix}.${var.domain}" }
+  host   = { for k in ["app", "portal", "admin-app", "admin-portal", "auth", "portal-api", "media"] : k => "${k}${local.suffix}.${var.domain}" }
 }
 
 output "frontends" {
@@ -56,4 +56,9 @@ output "apis" {
     { auth = local.host["auth"], portal_api = local.host["portal-api"] },
     { for b in var.banks : "cell_${b}" => "${b}-api${local.suffix}.${var.domain}" },
   )
+}
+
+output "media" {
+  description = "Public media (offer images) from this environment's R2 bucket. No code is ever served here."
+  value       = local.host["media"]
 }

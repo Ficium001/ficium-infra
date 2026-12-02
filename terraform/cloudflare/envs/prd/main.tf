@@ -27,3 +27,9 @@ output "tunnel_token" {
   value     = module.env.tunnel_token
   sensitive = true
 }
+output "media_host" { value = module.env.media_host }
+output "media_bucket" { value = module.env.media_bucket }
+output "machine_tokens" {
+  value     = module.env.machine_tokens
+  sensitive = true
+}

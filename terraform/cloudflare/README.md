@@ -48,8 +48,9 @@ Access service token (or a path-scoped bypass); it has its own secret too.
    that bucket only (object read and write).
 7. **API token for Terraform**, scoped to this account and zone only:
    Zone: Zone Settings, Zone, DNS, DNSSEC, Zone WAF, Cache Rules: Edit;
-   Account: Cloudflare Tunnel, Access: Apps and Policies, Zero Trust: Edit.
-   TTL 90 days.
+   Account: Cloudflare Tunnel, Access: Apps and Policies, Access: Service
+   Tokens, Access: Organizations, Identity Providers, and Groups, Workers R2
+   Storage, Zero Trust: Edit. TTL 90 days.
 8. Put both tokens in Doppler (`cloudflare-terraform` project):
    `CLOUDFLARE_API_TOKEN`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`
    (the R2 token pair). Never in this repo.
@@ -83,6 +84,29 @@ Then deploy `cloudflared` in Railway project `ficium-uat`
 from Doppler; 2 replicas in production), and turn off public networking on
 every API service. Each FastAPI service must listen on `::`, because
 Railway's private network is IPv6.
+
+## Machine callers and media (after `envs/<env>` is applied)
+
+Access protects whole admin hosts (and, outside production, the app host), so
+schedulers get one **service token each**, valid for one path only
+(`modules/environment/machine_access.tf`). Copy each value straight from
+Terraform into its store; it never appears in a terminal or chat:
+
+```sh
+t() { terraform output -json machine_tokens | jq -r ".$1.$2"; }
+# Supabase cron -> admin app API (App DB Vault; run the SQL in the Supabase SQL editor)
+#   select vault.create_secret('<client_id>',     'admin_outbox_cf_access_id');
+#   select vault.create_secret('<client_secret>', 'admin_outbox_cf_access_secret');
+# GitHub Actions keepalive (repo Ficium001/ficium, UAT only)
+t keepalive client_id     | gh secret set CF_ACCESS_CLIENT_ID     -R Ficium001/ficium
+t keepalive client_secret | gh secret set CF_ACCESS_CLIENT_SECRET -R Ficium001/ficium
+```
+
+Offer images live in R2 bucket `ficium-media-<env>`, served at
+`https://media<suffix>.ficium.net`. Create an R2 API token scoped to that
+bucket (Object Read & Write) and put it in Doppler `ficium-admin` app config
+as `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`, with `R2_ACCOUNT_ID`,
+`R2_BUCKET` and `MEDIA_PUBLIC_URL`.
 
 ## Switching DNS to Cloudflare
 
