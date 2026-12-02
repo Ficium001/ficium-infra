@@ -66,6 +66,7 @@ from `terraform output machine_tokens`. Kept in Doppler `ficium-tunnel/<env>` as
 |---|---|
 | `outbox_dispatch` | App DB Supabase Vault: `admin_outbox_cf_access_id`, `admin_outbox_cf_access_secret` |
 | `keepalive` (UAT only) | GitHub Actions secrets on `ficium`: `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET` |
+| `app_db_jobs` (UAT only) | App DB Supabase Vault: `app_jobs_cf_access_id`, `app_jobs_cf_access_secret` |
 
 ### `ficium-tunnel`
 `TUNNEL_TOKEN` (S). Lets a connector serve that environment's hostnames. One per environment, from
