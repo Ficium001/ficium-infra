@@ -10,6 +10,9 @@
 #   outbox_dispatch  Supabase pg_cron (App DB) -> admin app API. Both envs.
 #   keepalive        GitHub Actions -> borrower API. Only where the app host
 #                    is tester-gated (not prd, where /api/keepalive is public).
+#   app_db_jobs      App DB pg_cron/pg_net -> borrower API /api/integration
+#                    (integration dispatch, expiring-request notices, vault
+#                    extraction). Only where the app host is tester-gated.
 #
 # Token values go to Doppler and the caller's own store (Supabase Vault,
 # GitHub Actions secret); see the README. Never print them.
@@ -20,7 +23,8 @@ locals {
       outbox_dispatch = { host = local.a["admin_app"], path = "/api/outbox-dispatch" }
     },
     length(local.tester_gated) > 0 ? {
-      keepalive = { host = local.f["app"], path = "/api/keepalive" }
+      keepalive   = { host = local.f["app"], path = "/api/keepalive" }
+      app_db_jobs = { host = local.f["app"], path = "/api/integration" }
     } : {},
   )
 }
