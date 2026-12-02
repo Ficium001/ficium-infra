@@ -10,7 +10,7 @@
 #   outbox_dispatch  Supabase pg_cron (App DB) -> admin app API. Both envs.
 #   keepalive        GitHub Actions -> borrower API. Only where the app host
 #                    is tester-gated (not prd, where /api/keepalive is public).
-#   app_db_jobs      App DB pg_cron/pg_net -> borrower API /api/integration
+#   app_db_jobs      App DB pg_cron/pg_net -> borrower API /api/internal
 #                    (integration dispatch, expiring-request notices, vault
 #                    extraction). Only where the app host is tester-gated.
 #
@@ -24,7 +24,7 @@ locals {
     },
     length(local.tester_gated) > 0 ? {
       keepalive   = { host = local.f["app"], path = "/api/keepalive" }
-      app_db_jobs = { host = local.f["app"], path = "/api/integration" }
+      app_db_jobs = { host = local.f["app"], path = "/api/internal" }
     } : {},
   )
 }

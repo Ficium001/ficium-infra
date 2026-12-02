@@ -122,13 +122,20 @@ resource "cloudflare_zero_trust_access_policy" "staff" {
   include          = [for e in var.staff_emails : { email = { email = e } }]
 }
 
+# Testers (non-production frontends only) sign in with the email PIN once a week. The site
+# stays closed to anyone not on the list; never use a Bypass policy for convenience: it opens
+# the whole host to the internet. Admin hosts keep 8h (1h in production).
+locals {
+  tester_session = "168h"
+}
+
 resource "cloudflare_zero_trust_access_policy" "testers" {
   count = length(local.tester_gated) > 0 ? 1 : 0
 
   account_id       = var.account_id
   name             = "ficium-${var.env}-testers"
   decision         = "allow"
-  session_duration = "8h"
+  session_duration = local.tester_session
   include          = [for e in distinct(concat(var.staff_emails, var.tester_emails)) : { email = { email = e } }]
 }
 
@@ -176,7 +183,7 @@ resource "cloudflare_zero_trust_access_application" "testers" {
   name                      = "ficium-${var.env}-${each.key}"
   domain                    = each.value
   type                      = "self_hosted"
-  session_duration          = "8h"
+  session_duration          = local.tester_session
   app_launcher_visible      = false
   auto_redirect_to_identity = true
   allowed_idps              = local.otp_idps
