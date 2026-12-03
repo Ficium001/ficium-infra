@@ -104,18 +104,17 @@ may ever be added here (it's a browser-only app).
 ### `ficium-admin`
 | Name | Kind | Notes |
 |---|---|---|
-| `APP_DB_SYNC_URL`, `ADMIN_DB_WORKER_URL` | S | Connection strings with passwords. |
+| `ADMIN_DB_WORKER_URL` | S | Connection string with password. |
 | `CRON_SECRET` | S | Also in Supabase Vault as `admin_outbox_cron_secret`. Own value, not the app's. |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | S | App config only. R2 API token scoped to bucket `ficium-media-<env>`, Object Read & Write. Replaces Vercel Blob (`BLOB_STORE_ID`, delete after cutover). |
 | `R2_ACCOUNT_ID`, `R2_BUCKET`, `MEDIA_PUBLIC_URL` | C | App config only. `MEDIA_PUBLIC_URL` = `https://media<suffix>.ficium.net`. |
-| `ADMIN_DB_API_URL`, `FICIUM_AUTH_URL`, `STAFF_EMAIL_DOMAIN`, `APP_DB_CA_CERT` | C | The CA cert is public. |
+| `ADMIN_DB_API_URL`, `FICIUM_AUTH_URL`, `STAFF_EMAIL_DOMAIN` | C | |
 | `VITE_ADMIN_SITE` | P | |
 
 ### `ficium-portal-api`
 | Name | Kind | Notes |
 |---|---|---|
 | `DATABASE_URL` | S | Portal DB. |
-| `APP_DATABASE_URL` | S | **Cross-database service credential** to the App DB. Breaks the "services talk only through APIs" rule; remove once the last direct reads move to the contract. |
 | `PORTAL_SUPABASE_SERVICE_KEY` | S | Bypasses RLS on the Portal DB. |
 | `APP_SUPABASE_ANON_KEY` | P | Verify it's still used; delete if not. |
 | `ESIGN_OTP_PEPPER` | S | Rotating only invalidates OTPs in flight. |
@@ -142,6 +141,13 @@ may ever be added here (it's a browser-only app).
 ### `ficium-rating-engine`
 `ANTHROPIC_API_KEY` (S, own key), `OPENAI_API_KEY` (S), `RATING_ENGINE_API_KEY` (S, callers hold the same value: reference),
 `RATING_ENGINE_CORS_ORIGINS`, `PORT` (C).
+
+### Retired (Dec 2026)
+`APP_DATABASE_URL` (ficium-portal-api), `APP_DB_SYNC_URL` and `APP_DB_CA_CERT` (ficium-admin): direct
+connections to the App DB, replaced by the signed integration contract and the admin channel in Nov 2026.
+No code reads them. Delete them from every Doppler config; the old passwords die with the postgres
+password reset at the end of phase 1b. `SUPABASE_SERVICE_KEY` and `SUPABASE_URL` left `ficium-auth` on
+3 Dec 2026 (it now connects as role `ficium_auth`, portal-api db/080).
 
 ### `github-ci`
 Configs `uat` (today's databases) and `prd` (empty until production exists; own values).
@@ -177,7 +183,7 @@ Do one item at a time. Each: **create new → put in Doppler → sync/redeploy �
 4. **Supabase service keys (App DB and Portal DB).** Move each service to its own Supabase *secret API key*
    (one per service, revocable alone), then disable the legacy `service_role` key. Do **not** rotate the legacy
    JWT secret: it logs every user out.
-5. **Database passwords** (`DATABASE_URL`, `APP_DATABASE_URL`, `DB_URL`, admin URLs, CI DSNs). Reset in Supabase,
+5. **Database passwords** (`DATABASE_URL`, `DB_URL`, admin URLs, CI DSNs). Reset in Supabase,
    update every Doppler project that holds that DSN in the same window, redeploy. Brief errors until all are updated.
 
 ### P1 — within the 90-day cycle
