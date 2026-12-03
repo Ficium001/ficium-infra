@@ -49,7 +49,7 @@ real customer data, move to Doppler Team for per-environment access and longer a
 | `ficium-tunnel` | `uat`, `prd` | Railway `cloudflared`: `TUNNEL_TOKEN` only |
 | `ficium-rating-engine` | `uat`, `prd` | Railway `ficium-rating-engine` (move from US West to Singapore) |
 | `cloudflare-terraform` | `prd` (account-wide admin keys) | GitHub environments `cloudflare-uat`, `cloudflare-prd` on `ficium-infra` |
-| `github-ci` | `ci` | GitHub Actions / Dependabot secrets on `ficium-portal-api` |
+| `github-ci` | `uat`, `prd` | GitHub Actions / Dependabot secrets on `ficium-portal-api` and `ficium` |
 | `ficiumdev` | `dev` | Local agent only (`doppler run`) |
 | — | `ficium-infra` self-host compose: generated per customer deployment by `scripts/generate-secrets.sh`, never in Ficium's Doppler | — |
 | — | **Supabase Vault** (DB-side copies, e.g. `admin_outbox_cron_secret`, marketplace sync URL/secret) | Manual: update in the same change as Doppler |
@@ -144,9 +144,21 @@ may ever be added here (it's a browser-only app).
 `RATING_ENGINE_CORS_ORIGINS`, `PORT` (C).
 
 ### `github-ci`
-`APP_DB_DSN`, `PORTAL_DB_DSN` (S) — Actions **and** Dependabot secrets on `ficium-portal-api`. Today these are
-full-privilege DSNs. Give CI its own Postgres role (read-only for reconcile, and only the grants the integration
-suite needs), so a CI leak can't write production data.
+Configs `uat` (today's databases) and `prd` (empty until production exists; own values).
+
+| Name | Kind | Role | Used by |
+|---|---|---|---|
+| `PORTAL_DB_DSN` | S | `ci_readonly` on the Portal DB (`ficium-portal-api` db/079): reads every Ficium table, writes nothing | schema-baseline, reconcile, canary, `migrate --check`, check_privileges |
+| `APP_DB_DSN` | S | `ci_readonly` on the App DB (`ficium` 20261203100000) | `ficium` schema-baseline; reconcile, canary |
+| `PORTAL_DB_TEST_DSN`, `APP_DB_TEST_DSN` | S | Today `postgres`. Next: a `ci_tester` role with only what the suites need | integration-tests: the suites write rows (rolled back) and `SET ROLE` |
+
+Sync `uat` to **both** repos' Actions secrets. Dependabot secrets on `ficium-portal-api` need the same two
+`*_DB_DSN` values; set them by hand if the Doppler GitHub sync does not cover Dependabot.
+
+Setting a password (never in git or chat): `openssl rand -hex 32`, then in the Supabase SQL editor of that
+project `alter role ci_readonly password '<value>';`. Through the pooler the user name is
+`ci_readonly.<project-ref>`; keep the host and port of the existing DSN (session pooler, 5432).
+A different password per database.
 
 ### `ficiumdev`
 `ANTHROPIC_API_KEY`, `FICIUM_OPENAI_API_KEY`, `GITHUB_TOKEN` (S; fine-grained PAT: Ficium repos only, Contents/PRs/
