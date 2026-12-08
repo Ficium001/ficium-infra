@@ -5,8 +5,8 @@ export const T = {
   env: process.env.E2E_ENV ?? "production",
   borrowerApp: env("E2E_BORROWER_URL", "https://ficium.vercel.app"),
   portal: env("E2E_PORTAL_URL", "https://ficium-portal.vercel.app"),
-  portalApi: env("E2E_PORTAL_API_URL", "https://ficium-portal-api-production.up.railway.app"),
-  auth: env("E2E_AUTH_URL", "https://ficium-auth-production.up.railway.app"),
+  portalApi: env("E2E_PORTAL_API_URL", "https://portal-api-uat.ficium.net"),
+  auth: env("E2E_AUTH_URL", "https://auth-uat.ficium.net"),
   rating: env("E2E_RATING_URL", "https://ficium-rating-engine-production.up.railway.app"),
   admin: env("E2E_ADMIN_URL", "https://ficium-admin.vercel.app"),
 };
