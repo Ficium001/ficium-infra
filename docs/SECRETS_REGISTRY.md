@@ -115,9 +115,9 @@ may ever be added here (it's a browser-only app).
 | Name | Kind | Notes |
 |---|---|---|
 | `DATABASE_URL` | S | Portal DB. |
-| `APP_DATABASE_URL` | S | **Cross-database service credential** to the App DB. Breaks the "services talk only through APIs" rule; remove once the last direct reads move to the contract. |
+| ~~`APP_DATABASE_URL`~~ | S | **Retired.** No code reads it and Railway has none (11 Dec 2026); the two sides talk only through the contract. Delete from Doppler `ficium-portal-api` (uat, prd). It used the App DB `postgres` login: rotate that password if it was not changed after 3 Dec. |
 | `PORTAL_SUPABASE_SERVICE_KEY` | S | Bypasses RLS on the Portal DB. |
-| `APP_SUPABASE_ANON_KEY` | P | Verify it's still used; delete if not. |
+| ~~`APP_SUPABASE_ANON_KEY`~~ | P | **Retired** (no code reads it). Delete from Doppler `ficium-portal-api`. |
 | `ESIGN_OTP_PEPPER` | S | Rotating only invalidates OTPs in flight. |
 | `RESEND_API_KEY` | S | Own key. |
 | `APP_SERVICE_SECRET` | S | Reference to `ficium-app`. |
@@ -177,7 +177,7 @@ Do one item at a time. Each: **create new → put in Doppler → sync/redeploy �
 4. **Supabase service keys (App DB and Portal DB).** Move each service to its own Supabase *secret API key*
    (one per service, revocable alone), then disable the legacy `service_role` key. Do **not** rotate the legacy
    JWT secret: it logs every user out.
-5. **Database passwords** (`DATABASE_URL`, `APP_DATABASE_URL`, `DB_URL`, admin URLs, CI DSNs). Reset in Supabase,
+5. **Database passwords** (`DATABASE_URL`, `DB_URL`, admin URLs, CI DSNs). Reset in Supabase,
    update every Doppler project that holds that DSN in the same window, redeploy. Brief errors until all are updated.
 
 ### P1 — within the 90-day cycle
