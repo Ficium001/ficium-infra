@@ -2,7 +2,8 @@ name: Database backup (nightly, encrypted, off-site)
 
 # Every database -> pg_dump | age (public keys only) -> private R2 bucket, kept 35 days.
 # scripts/db-backup.sh does the work; docs/BACKUPS.md has the set-up and the restore steps.
-# Off until the repo variable BACKUPS_ENABLED is "true"; then a missing secret fails the run
+# Every value comes from Doppler (synced to the GitHub environment). Off until
+# BACKUPS_ENABLED is "true"; then a missing secret fails the run
 # (a database that silently stops being backed up is worse than a red build).
 
 on:
@@ -18,8 +19,21 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  gate:
+    # Doppler syncs secrets only, so the switch is a secret too. Outputs "yes"/"no",
+    # never the secret itself (GitHub drops an output that equals a secret).
+    runs-on: ubuntu-latest
+    environment: backups
+    outputs:
+      enabled: ${{ steps.g.outputs.enabled }}
+    steps:
+      - id: g
+        env: { ENABLED: "${{ secrets.BACKUPS_ENABLED }}" }
+        run: if [ "$ENABLED" = true ]; then echo enabled=yes; else echo enabled=no; fi >> "$GITHUB_OUTPUT"
+
   backup:
-    if: vars.BACKUPS_ENABLED == 'true'
+    needs: gate
+    if: needs.gate.outputs.enabled == 'yes'
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -44,9 +58,9 @@ jobs:
         env:
           NAME: ${{ matrix.name }}
           DB_URL: ${{ secrets[matrix.secret] }}
-          AGE_RECIPIENTS: ${{ vars.BACKUP_AGE_RECIPIENTS }}
+          AGE_RECIPIENTS: ${{ secrets.BACKUP_AGE_RECIPIENTS }}
           R2_ENDPOINT: ${{ secrets.R2_BACKUP_ENDPOINT }}
-          R2_BUCKET: ${{ vars.R2_BACKUP_BUCKET }}
+          R2_BUCKET: ${{ secrets.R2_BACKUP_BUCKET }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: auto
