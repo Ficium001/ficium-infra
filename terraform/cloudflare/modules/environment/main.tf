@@ -30,6 +30,8 @@ locals {
   # Every path the Tunnel serves: hostname, optional path regex, origin key.
   candidate_ingress = concat(
     [
+      # First, as on the live tunnel (added by hand on 7 Dec, now in code so an apply keeps it).
+      { hostname = module.names.apis["identity"], path = null, origin = "identity" },
       { hostname = module.names.apis["auth"], path = null, origin = "auth" },
       { hostname = module.names.apis["portal_api"], path = null, origin = "portal_api" },
     ],
@@ -48,8 +50,10 @@ locals {
   ingress = [for r in local.candidate_ingress : r if contains(keys(var.origins), r.origin)]
 
   # One proxied CNAME to the tunnel per hostname. For app/admin hosts the
-  # static Worker's route sits on top of it.
-  tunnel_hosts = toset([for r in local.ingress : r.hostname])
+  # static Worker's route sits on top of it. The identity CNAME and its Access
+  # app (admin console) were made by hand on 7 Dec and are not managed here yet:
+  # creating them again would fail. Import them before removing this exclusion.
+  tunnel_hosts = toset([for r in local.ingress : r.hostname if r.origin != "identity"])
 
   # "^/api/" -> "app-uat.ficium.net/api/*": routes with no Worker.
   bypass_routes = { for r in local.ingress : "${r.hostname}${trimprefix(r.path, "^")}*" => r if r.path != null }
