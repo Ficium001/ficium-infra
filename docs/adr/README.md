@@ -12,5 +12,6 @@ by a new record that supersedes the old one, never by editing it.
 | [0005](0005-fleet-migrations.md) | Fleet migrations: check every cell, then one at a time | Accepted | 2026-11-20 |
 | [0006](0006-separate-repos.md) | Repositories stay separate, with shared CI and a published contract | Accepted | 2026-11-20 |
 | [0007](0007-cloudflare-environments-ha.md) | Cloudflare edge; UAT and production from day one; HA where it is cheap | Proposed | 2026-11-30 |
+| [0008](0008-keycloak-identity.md) | Keycloak replaces ficium-auth (realm per audience, Organization per bank) | Accepted | 2026-12-05 |
 
 Context for all of them: [Target architecture](../architecture/TARGET_ARCHITECTURE.md).

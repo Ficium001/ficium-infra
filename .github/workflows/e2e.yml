@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   production-smoke:
-    name: Production smoke (read-only)
+    name: UAT smoke (read-only)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -40,8 +40,11 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
         env:
-          E2E_ENV: production
+          E2E_ENV: uat
           E2E_LOGIN_PROBES: ${{ github.event_name != 'schedule' }}
+          # UAT front ends sit behind Cloudflare Access; without these the page-level checks skip.
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
       - name: Keep the report when something fails
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

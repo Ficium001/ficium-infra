@@ -10,10 +10,11 @@ banks      = [] # shared portal API serves every bank; add a key when a bank get
 origins = {
   borrower_api     = "http://ficium-api.railway.internal:8080"
   auth             = "http://ficium-auth.railway.internal:8000"
+  identity         = "http://ficium-identity.railway.internal:8080"
   admin_app_api    = "http://admin-app-api.railway.internal:8080"
   admin_portal_api = "http://admin-portal-api.railway.internal:8080"
   portal_api       = "http://ficium-portal-api.railway.internal:8000"
 }
 
 staff_emails  = ["kishan.jeebun@ficium.net"]
-tester_emails = [] # MCB testers, added when invited
+tester_emails = ["kishanjeebun@ymail.com"] # KJ's test bank user (added by hand 8 Dec); MCB testers when invited

@@ -29,7 +29,7 @@ variable "banks" {
 
 locals {
   suffix = var.env == "prd" ? "" : "-${var.env}"
-  host   = { for k in ["app", "portal", "admin-app", "admin-portal", "auth", "portal-api", "media"] : k => "${k}${local.suffix}.${var.domain}" }
+  host   = { for k in ["app", "portal", "admin-app", "admin-portal", "auth", "portal-api", "media", "identity"] : k => "${k}${local.suffix}.${var.domain}" }
 }
 
 output "frontends" {
@@ -53,7 +53,8 @@ output "apis" {
   value = merge(
     # portal_api: the shared institution API serving every bank until banks
     # move to their own cells; cell_<bank>: one per bank once they do.
-    { auth = local.host["auth"], portal_api = local.host["portal-api"] },
+    # identity: Keycloak (ADR 0008); its admin console is behind Cloudflare Access.
+    { auth = local.host["auth"], portal_api = local.host["portal-api"], identity = local.host["identity"] },
     { for b in var.banks : "cell_${b}" => "${b}-api${local.suffix}.${var.domain}" },
   )
 }

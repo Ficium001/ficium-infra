@@ -1,0 +1,74 @@
+name: Database restore test (monthly)
+
+# Restores the newest backup of every database into a throwaway Postgres 17 and checks it:
+# checksum, age (at most 30 h old), key tables present and not empty, no unexpected errors.
+# A backup is only proven by a restore. The decryption key lives only in the protected
+# "restore-test" environment, never beside the bucket.
+
+on:
+  schedule:
+    - cron: '41 3 2 * *'    # the 2nd of each month
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    # Doppler syncs secrets only, so the switch is a secret too. Outputs "yes"/"no",
+    # never the secret itself (GitHub drops an output that equals a secret).
+    runs-on: ubuntu-latest
+    environment: restore-test
+    outputs:
+      enabled: ${{ steps.g.outputs.enabled }}
+    steps:
+      - id: g
+        env: { ENABLED: "${{ secrets.BACKUPS_ENABLED }}" }
+        run: if [ "$ENABLED" = true ]; then echo enabled=yes; else echo enabled=no; fi >> "$GITHUB_OUTPUT"
+
+  restore:
+    needs: gate
+    if: needs.gate.outputs.enabled == 'yes'
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: restore-test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: portal,       expect: "ops.schema_migration" }
+          - { name: app,          expect: "admin.platform_config" }
+          - { name: app-admin,    expect: "meta.schema_migration iam.admin_user" }
+          - { name: portal-admin, expect: "meta.schema_migration iam.admin_user" }
+          - { name: keycloak,     expect: "public.realm public.user_entity" }
+    services:
+      scratch:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: scratch-only }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Postgres 17 client and age
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq postgresql-client-17 age >/dev/null
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+      - name: Restore and check
+        env:
+          NAME: ${{ matrix.name }}
+          EXPECT_TABLES: ${{ matrix.expect }}
+          SCRATCH_URL: postgres://postgres:scratch-only@localhost:5432/postgres
+          AGE_IDENTITY: ${{ secrets.BACKUP_AGE_IDENTITY }}
+          R2_ENDPOINT: ${{ secrets.R2_BACKUP_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BACKUP_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_READ_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_READ_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          umask 077
+          key=$(mktemp); trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$AGE_IDENTITY" > "$key"
+          AGE_IDENTITY_FILE="$key" scripts/db-restore-test.sh

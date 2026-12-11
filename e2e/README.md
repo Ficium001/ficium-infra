@@ -4,17 +4,23 @@ Playwright tests of the **deployed** platform: borrower app, institution portal,
 portal-api, auth, rating engine, admin site. Unit and integration tests stay in
 each app's repo; this suite checks the running system from the outside.
 
-## What runs now (production, read-only, hourly)
+## What runs now (UAT, read-only, hourly)
+
+Targets are the ADR 0007 hostnames (`*-uat.ficium.net`), overridable per environment
+(`tests/targets.ts`). The front ends sit behind Cloudflare Access: with a service token
+(`CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET`, repo secrets) every check runs; without
+one, the checks that need the page itself skip and say so, and the rest still run.
 
 | Suite | Checks |
 |---|---|
-| `api/health` | every service answers; JWKS publishes RS256 keys (no private part, ≥2048-bit) |
-| `api/access-control` | every protected route refuses anonymous and forged-token callers cleanly (no 5xx, no stack traces); unsigned admin and contract calls refused; wrong-password login doesn't reveal whether the account exists |
-| `api/transport` | HSTS, nosniff, clickjacking protection; CORS doesn't trust arbitrary origins |
-| `web/apps` | borrower app and portal load with no JavaScript errors or failed assets, desktop and mobile; portal login form works and rejects a bad password |
+| `api/health` | portal-api and ficium-auth answer; each front end answers (page, or the Access gate, never 5xx); both Keycloak realms publish discovery with their own issuer, PKCE S256 and RS256 keys (no private part, at least 2048-bit); the Keycloak admin console is not open |
+| `api/access-control` | protected routes refuse anonymous and forged-token callers cleanly (no 5xx, no stack traces); admin APIs on both admin sites refuse; unsigned admin and contract calls refused |
+| `api/transport` | HSTS of at least 6 months on every host; nosniff and clickjacking protection; CORS does not trust arbitrary origins (portal-api, Keycloak) |
+| `web/apps` | borrower app loads cleanly; portal and both admin sites hand sign-in to the right Keycloak realm with PKCE S256 and get a sign-in page; a wrong bank password is refused without saying whether the account exists |
 
-Nothing here creates business data. The two failed-login probes do write an
-auth audit event, so they run on PRs and manual runs only, never on the schedule.
+The rating engine has no public address; its checks run only where `E2E_RATING_URL` is set.
+Nothing here creates business data. The failed-login probe writes a Keycloak event, so it runs
+on PRs and manual runs only, never on the schedule.
 
 ## Full user journeys: UAT only
 

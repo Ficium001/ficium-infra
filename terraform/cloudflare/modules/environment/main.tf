@@ -40,6 +40,8 @@ locals {
       { hostname = local.a["admin_app"], path = "^/auth/", origin = "auth" },
       { hostname = local.a["admin_portal"], path = "^/api/", origin = "admin_portal_api" },
       { hostname = local.a["admin_portal"], path = "^/auth/", origin = "auth" },
+      # Keycloak (ADR 0008), last as on the live tunnel: added by hand on 7 Dec, now in code so an apply keeps it.
+      { hostname = module.names.apis["identity"], path = null, origin = "identity" },
     ],
   )
 
@@ -48,8 +50,10 @@ locals {
   ingress = [for r in local.candidate_ingress : r if contains(keys(var.origins), r.origin)]
 
   # One proxied CNAME to the tunnel per hostname. For app/admin hosts the
-  # static Worker's route sits on top of it.
-  tunnel_hosts = toset([for r in local.ingress : r.hostname])
+  # static Worker's route sits on top of it. The identity CNAME and its Access
+  # app (admin console) were made by hand on 7 Dec and are not managed here yet:
+  # creating them again would fail. Import them before removing this exclusion.
+  tunnel_hosts = toset([for r in local.ingress : r.hostname if r.origin != "identity"])
 
   # "^/api/" -> "app-uat.ficium.net/api/*": routes with no Worker.
   bypass_routes = { for r in local.ingress : "${r.hostname}${trimprefix(r.path, "^")}*" => r if r.path != null }
@@ -187,5 +191,8 @@ resource "cloudflare_zero_trust_access_application" "testers" {
   app_launcher_visible      = false
   auto_redirect_to_identity = true
   allowed_idps              = local.otp_idps
-  policies                  = [{ id = cloudflare_zero_trust_access_policy.testers[0].id, precedence = 1 }]
+  policies = concat(
+    [{ id = cloudflare_zero_trust_access_policy.testers[0].id, precedence = 1 }],
+    local.monitor ? [{ id = cloudflare_zero_trust_access_policy.monitor[0].id, precedence = 2 }] : [],
+  )
 }

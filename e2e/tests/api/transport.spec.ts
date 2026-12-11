@@ -1,11 +1,18 @@
 import { test, expect } from "@playwright/test";
-import { T } from "../targets";
+import { T, SITES, ACCESS, NEEDS_ACCESS } from "../targets";
 
 test.describe("transport security", () => {
-  for (const [name, url] of Object.entries({ borrowerApp: T.borrowerApp, portal: T.portal, portalApi: `${T.portalApi}/health`, auth: `${T.auth}/health/live` })) {
-    test(`${name} sends HSTS`, async ({ request }) => {
-      const r = await request.get(url);
-      expect(r.headers()["strict-transport-security"] ?? "", url).toMatch(/max-age=\d{7,}/);
+  const hosts: Record<string, string> = {
+    identity: `${T.identity}/realms/ficium/.well-known/openid-configuration`,
+    portalApi: `${T.portalApi}/health`,
+    auth: `${T.auth}/health/live`,
+    ...Object.fromEntries(SITES.map((s) => [s.name, s.url])),
+    "borrower app": T.borrowerApp,
+  };
+  for (const [name, url] of Object.entries(hosts)) {
+    test(`${name} sends HSTS of at least 6 months`, async ({ request }) => {
+      const r = await request.get(url, { maxRedirects: 0 });
+      expect(r.headers()["strict-transport-security"] ?? "", url).toMatch(/max-age=(1[5-9]\d{6}|[2-9]\d{7}|\d{9,})/);
     });
   }
 
@@ -18,17 +25,14 @@ test.describe("transport security", () => {
     expect(allowed === undefined || (allowed !== "*" && allowed !== "https://evil.example")).toBeTruthy();
   });
 
-  test("auth CORS does not trust an arbitrary origin", async ({ request }) => {
-    const r = await request.fetch(`${T.auth}/auth/login`, {
-      method: "OPTIONS",
-      headers: { Origin: "https://evil.example", "Access-Control-Request-Method": "POST" },
-    });
-    const allowed = r.headers()["access-control-allow-origin"];
-    expect(allowed === undefined || (allowed !== "*" && allowed !== "https://evil.example")).toBeTruthy();
-  });
+  // Keycloak's CORS is not tested from here: it echoes any origin on preflights and on client-
+  // authentication errors (a generic "invalid client", so browser apps can read it) by design, and
+  // honours each client's web origins on successful responses, which need a secret this suite
+  // does not hold. The realm files set no web origins for any client (ficium-identity).
 
-  test("security headers on the web apps", async ({ request }) => {
-    for (const url of [T.borrowerApp, T.portal]) {
+  test("security headers on the web front ends", async ({ request }) => {
+    test.skip(!ACCESS, NEEDS_ACCESS);
+    for (const url of [T.borrowerApp, ...SITES.map((s) => s.url)]) {
       const h = (await request.get(url)).headers();
       expect(h["x-content-type-options"], url).toBe("nosniff");
       expect(h["content-security-policy"] ?? h["x-frame-options"], `${url} has no clickjacking protection`).toBeTruthy();

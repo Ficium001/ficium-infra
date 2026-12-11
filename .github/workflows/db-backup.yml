@@ -1,0 +1,71 @@
+name: Database backup (nightly, encrypted, off-site)
+
+# Every database -> pg_dump | age (public keys only) -> private R2 bucket, kept 35 days.
+# scripts/db-backup.sh does the work; docs/BACKUPS.md has the set-up and the restore steps.
+# Every value comes from Doppler (synced to the GitHub environment). Off until
+# BACKUPS_ENABLED is "true"; then a missing secret fails the run
+# (a database that silently stops being backed up is worse than a red build).
+
+on:
+  schedule:
+    - cron: '17 22 * * *'   # 02:17 Mauritius, after the day's work
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    # Doppler syncs secrets only, so the switch is a secret too. Outputs "yes"/"no",
+    # never the secret itself (GitHub drops an output that equals a secret).
+    runs-on: ubuntu-latest
+    environment: backups
+    outputs:
+      enabled: ${{ steps.g.outputs.enabled }}
+    steps:
+      - id: g
+        env: { ENABLED: "${{ secrets.BACKUPS_ENABLED }}" }
+        run: if [ "$ENABLED" = true ]; then echo enabled=yes; else echo enabled=no; fi >> "$GITHUB_OUTPUT"
+
+  backup:
+    needs: gate
+    if: needs.gate.outputs.enabled == 'yes'
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: backups
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: portal,       secret: BACKUP_URL_PORTAL }        # Supabase: bank portal
+          - { name: app,          secret: BACKUP_URL_APP }           # Supabase: borrower app
+          - { name: app-admin,    secret: BACKUP_URL_APP_ADMIN }     # Neon: app_admin
+          - { name: portal-admin, secret: BACKUP_URL_PORTAL_ADMIN }  # Neon: portal_admin
+          - { name: keycloak,     secret: BACKUP_URL_KEYCLOAK }      # Neon: identity
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Postgres 17 client and age
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq postgresql-client-17 age >/dev/null
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+      - name: Dump, encrypt, upload
+        env:
+          NAME: ${{ matrix.name }}
+          DB_URL: ${{ secrets[matrix.secret] }}
+          AGE_RECIPIENTS: ${{ secrets.BACKUP_AGE_RECIPIENTS }}
+          R2_ENDPOINT: ${{ secrets.R2_BACKUP_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BACKUP_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          for v in DB_URL AGE_RECIPIENTS R2_ENDPOINT R2_BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+            [ -n "${!v}" ] || { echo "::error::$NAME: $v is not set (docs/BACKUPS.md)"; exit 1; }
+          done
+          scripts/db-backup.sh

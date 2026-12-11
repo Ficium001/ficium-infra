@@ -49,6 +49,8 @@ real customer data, move to Doppler Team for per-environment access and longer a
 | `ficium-tunnel` | `uat`, `prd` | Railway `cloudflared`: `TUNNEL_TOKEN` only |
 | `ficium-rating-engine` | `uat`, `prd` | Railway `ficium-rating-engine` (move from US West to Singapore) |
 | `cloudflare-terraform` | `prd` (account-wide admin keys) | GitHub environments `cloudflare-uat`, `cloudflare-prd` on `ficium-infra` |
+| `ficium-backups` | `uat`, `prd` | GitHub environment `backups` on `ficium-infra` (nightly dump: write token, DB logins) |
+| `ficium-backups-restore` | `uat`, `prd` | GitHub environment `restore-test` on `ficium-infra` (read-only token, restore-test key) |
 | `github-ci` | `uat`, `prd` | GitHub Actions / Dependabot secrets on `ficium-portal-api` and `ficium` |
 | `ficiumdev` | `dev` | Local agent only (`doppler run`) |
 | — | `ficium-infra` self-host compose: generated per customer deployment by `scripts/generate-secrets.sh`, never in Ficium's Doppler | — |
@@ -115,8 +117,9 @@ may ever be added here (it's a browser-only app).
 | Name | Kind | Notes |
 |---|---|---|
 | `DATABASE_URL` | S | Portal DB. |
+| ~~`APP_DATABASE_URL`~~ | S | **Retired.** No code reads it and Railway has none (11 Dec 2026); the two sides talk only through the contract. Delete from Doppler `ficium-portal-api` (uat, prd). It used the App DB `postgres` login: rotate that password if it was not changed after 3 Dec. |
 | `PORTAL_SUPABASE_SERVICE_KEY` | S | Bypasses RLS on the Portal DB. |
-| `APP_SUPABASE_ANON_KEY` | P | Verify it's still used; delete if not. |
+| ~~`APP_SUPABASE_ANON_KEY`~~ | P | **Retired** (no code reads it). Delete from Doppler `ficium-portal-api`. |
 | `ESIGN_OTP_PEPPER` | S | Rotating only invalidates OTPs in flight. |
 | `RESEND_API_KEY` | S | Own key. |
 | `APP_SERVICE_SECRET` | S | Reference to `ficium-app`. |

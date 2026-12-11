@@ -1,6 +1,6 @@
 # 0003 — Shared identity, one token audience per cell
 
-- Status: Accepted
+- Status: Accepted; identity service part superseded by [0008](0008-keycloak-identity.md)
 - Date: 2026-11-20
 - Decided by: KJ
 
