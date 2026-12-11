@@ -30,8 +30,6 @@ locals {
   # Every path the Tunnel serves: hostname, optional path regex, origin key.
   candidate_ingress = concat(
     [
-      # First, as on the live tunnel (added by hand on 7 Dec, now in code so an apply keeps it).
-      { hostname = module.names.apis["identity"], path = null, origin = "identity" },
       { hostname = module.names.apis["auth"], path = null, origin = "auth" },
       { hostname = module.names.apis["portal_api"], path = null, origin = "portal_api" },
     ],
@@ -42,6 +40,8 @@ locals {
       { hostname = local.a["admin_app"], path = "^/auth/", origin = "auth" },
       { hostname = local.a["admin_portal"], path = "^/api/", origin = "admin_portal_api" },
       { hostname = local.a["admin_portal"], path = "^/auth/", origin = "auth" },
+      # Keycloak (ADR 0008), last as on the live tunnel: added by hand on 7 Dec, now in code so an apply keeps it.
+      { hostname = module.names.apis["identity"], path = null, origin = "identity" },
     ],
   )
 
