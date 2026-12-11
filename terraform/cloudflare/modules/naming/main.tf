@@ -29,7 +29,7 @@ variable "banks" {
 
 locals {
   suffix = var.env == "prd" ? "" : "-${var.env}"
-  host   = { for k in ["app", "portal", "admin-app", "admin-portal", "auth", "portal-api", "media", "identity"] : k => "${k}${local.suffix}.${var.domain}" }
+  host   = { for k in ["app", "portal", "admin-app", "admin-portal", "portal-api", "media", "identity"] : k => "${k}${local.suffix}.${var.domain}" }
 }
 
 output "frontends" {
@@ -41,7 +41,7 @@ output "frontends" {
 }
 
 output "admin" {
-  description = "Admin sites: always behind Cloudflare Access. /api/* and /auth/* go to the admin API and ficium-auth."
+  description = "Admin sites: always behind Cloudflare Access. /api/* goes to the admin API; /sso/* is the site's Worker (Keycloak)."
   value = {
     admin_app    = local.host["admin-app"]
     admin_portal = local.host["admin-portal"]
@@ -54,7 +54,7 @@ output "apis" {
     # portal_api: the shared institution API serving every bank until banks
     # move to their own cells; cell_<bank>: one per bank once they do.
     # identity: Keycloak (ADR 0008); its admin console is behind Cloudflare Access.
-    { auth = local.host["auth"], portal_api = local.host["portal-api"], identity = local.host["identity"] },
+    { portal_api = local.host["portal-api"], identity = local.host["identity"] },
     { for b in var.banks : "cell_${b}" => "${b}-api${local.suffix}.${var.domain}" },
   )
 }

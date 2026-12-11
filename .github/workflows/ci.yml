@@ -50,7 +50,7 @@ jobs:
           done
       - name: Build contexts point at real Ficium repos
         run: |
-          repos="ficium-portal ficium-portal-api ficium-auth ficium-rating-engine"
+          repos="ficium-portal ficium-portal-api ficium-identity ficium-rating-engine"
           bad=0
           for ctx in $(grep -hoE 'context: \.\./[a-z-]+' docker-compose*.yml | sed 's#context: \.\./##' | sort -u); do
             case " $repos " in *" $ctx "*) echo "ok: $ctx";; *) echo "::error::unknown build context ../$ctx"; bad=1;; esac

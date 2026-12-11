@@ -49,7 +49,7 @@ services:
       - dmz
     depends_on:
       - portal
-      - auth
+      - identity
       - api
     environment:
       - DOMAIN=${DOMAIN:-portal.ficium.net}
@@ -92,42 +92,41 @@ services:
         max-size: "10m"
         max-file: "5"
 
-  # ── Auth Service (ficium-auth) ─────────────────────────────
-  auth:
+  # ── Identity (Keycloak, ficium-identity; ADR 0008) ──────────
+  # ficium-auth retired on 11 Dec 2026. Keycloak signs in bank users (realm
+  # ficium) and staff (realm ficium-staff); realms are imported on first start.
+  # Its database is its own (KC_DB_URL), never the portal's. Admin console:
+  # reach it only from the internal network.
+  identity:
     build:
-      context: ../ficium-auth
+      context: ../ficium-identity
       dockerfile: Dockerfile
-    # no container_name: replicated (deploy.replicas), Caddy reaches it by service name
     restart: unless-stopped
     networks:
       - dmz
       - internal
       - db
     environment:
-      - ENV=${ENV:-production}
-      - DB_URL=${DB_URL}
-      - REDIS_URL=redis://redis:6379/0
-      - JWT_SECRET=${JWT_SECRET}
-      - JWT_ACCESS_TTL=900           # 15 minutes
-      - JWT_REFRESH_TTL=28800        # 8 hours (bank working day)
-      - MFA_ISSUER=Ficium Portal
-      - RATE_LIMIT_LOGIN=5           # max 5 attempts per minute per IP
-      - SESSION_MAX_CONCURRENT=3     # max concurrent sessions per user
-      - AUDIT_LOG_LEVEL=full
-    depends_on:
-      redis:
-        condition: service_healthy
+      - KC_DB_URL=${KC_DB_URL}
+      - KC_DB_USERNAME=${KC_DB_USERNAME}
+      - KC_DB_PASSWORD=${KC_DB_PASSWORD}
+      - KC_HOSTNAME=${KC_HOSTNAME}
+      - KC_HTTP_ENABLED=true
+      - KC_PROXY_HEADERS=xforwarded
+      - FICIUM_PORTAL_REDIRECT_URIS=${FICIUM_PORTAL_REDIRECT_URIS}
+      - FICIUM_ADMIN_PORTAL_REDIRECT_URIS=${FICIUM_ADMIN_PORTAL_REDIRECT_URIS}
+      - FICIUM_ADMIN_APP_REDIRECT_URIS=${FICIUM_ADMIN_APP_REDIRECT_URIS}
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
       interval: 30s
       timeout: 10s
-      retries: 3
+      retries: 5
+      start_period: 90s
     deploy:
-      replicas: 2                    # HA — always 2 auth instances
       resources:
         limits:
           cpus: "1.0"
-          memory: 512M
+          memory: 1G
     logging:
       driver: json-file
       options:
@@ -149,14 +148,15 @@ services:
       - ENV=${ENV:-production}
       - DB_URL=${DB_URL}
       - REDIS_URL=redis://redis:6379/1
-      - AUTH_SERVICE_URL=http://auth:8000
+      - KEYCLOAK_ISSUER=${KEYCLOAK_ISSUER}
+      - KEYCLOAK_INTERNAL_URL=http://identity:8080
       - RATING_ENGINE_URL=${RATING_ENGINE_URL}
       - STORAGE_PROVIDER=${STORAGE_PROVIDER:-supabase}
       - SUPABASE_URL=${SUPABASE_URL}
       - SUPABASE_SERVICE_KEY=${SUPABASE_SERVICE_KEY}
       - ENCRYPTION_KEY=${ENCRYPTION_KEY}
     depends_on:
-      auth:
+      identity:
         condition: service_healthy
       redis:
         condition: service_healthy

@@ -3,8 +3,9 @@
 # applications.
 #
 # Pages and their APIs share an origin: app<suffix>.ficium.net/api/* goes to
-# the borrower API, and admin-*<suffix>.ficium.net/{api,auth}/* go to that
-# site's admin API and to ficium-auth. The static Worker is attached by route
+# the borrower API, and admin-*<suffix>.ficium.net/api/* goes to that site's
+# admin API. Sign-in is Keycloak on identity<suffix> (ficium-auth retired
+# 11 Dec 2026). The static Worker is attached by route
 # (in each app repo's wrangler.jsonc); the exclusions below let those paths
 # fall through to the Tunnel. No CORS, CSP stays 'self'.
 #
@@ -30,16 +31,13 @@ locals {
   # Every path the Tunnel serves: hostname, optional path regex, origin key.
   candidate_ingress = concat(
     [
-      { hostname = module.names.apis["auth"], path = null, origin = "auth" },
       { hostname = module.names.apis["portal_api"], path = null, origin = "portal_api" },
     ],
     [for b in var.banks : { hostname = module.names.apis["cell_${b}"], path = null, origin = "cell_${b}" }],
     [
       { hostname = local.f["app"], path = "^/api/", origin = "borrower_api" },
       { hostname = local.a["admin_app"], path = "^/api/", origin = "admin_app_api" },
-      { hostname = local.a["admin_app"], path = "^/auth/", origin = "auth" },
       { hostname = local.a["admin_portal"], path = "^/api/", origin = "admin_portal_api" },
-      { hostname = local.a["admin_portal"], path = "^/auth/", origin = "auth" },
       # Keycloak (ADR 0008), last as on the live tunnel: added by hand on 7 Dec, now in code so an apply keeps it.
       { hostname = module.names.apis["identity"], path = null, origin = "identity" },
     ],
@@ -143,8 +141,8 @@ resource "cloudflare_zero_trust_access_policy" "testers" {
   include          = [for e in distinct(concat(var.staff_emails, var.tester_emails)) : { email = { email = e } }]
 }
 
-# Access covers the whole admin host, /api and /auth included: the admin
-# API and ficium-auth are reached only by staff who passed Access.
+# Access covers the whole admin host, /api included: the admin API is
+# reached only by staff who passed Access.
 # Sign-in is One-time PIN only. Without an explicit list Cloudflare chooses
 # the login method itself, which sent visitors to the Cloudflare dashboard
 # login. The PIN method is account-wide and created once in Zero Trust.

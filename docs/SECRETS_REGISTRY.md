@@ -45,7 +45,7 @@ real customer data, move to Doppler Team for per-environment access and longer a
 | `ficium-portal` | `uat`, `prd` | Cloudflare frontend deploy only (public config) |
 | `ficium-admin` | `uat_app`, `uat_portal`, `prd_app`, `prd_portal` (branch configs) | Railway `admin-app-api` / `admin-portal-api` |
 | `ficium-portal-api` | `uat`, `prd` (one config per bank cell later: `prd_mcb`, …) | Railway `ficium-portal-api` |
-| `ficium-auth` | `uat`, `prd` | Railway `ficium-auth` |
+| ~~`ficium-auth`~~ | `uat`, `prd` | **Retired 11 Dec 2026** (ADR 0008 step 4): delete the project once the service is gone |
 | `ficium-tunnel` | `uat`, `prd` | Railway `cloudflared`: `TUNNEL_TOKEN` only |
 | `ficium-rating-engine` | `uat`, `prd` | Railway `ficium-rating-engine` (move from US West to Singapore) |
 | `cloudflare-terraform` | `prd` (account-wide admin keys) | GitHub environments `cloudflare-uat`, `cloudflare-prd` on `ficium-infra` |
@@ -127,7 +127,11 @@ may ever be added here (it's a browser-only app).
 | `INTEGRATION_B2I_VERIFY_KEYS`, `INTEGRATION_ACCEPTANCE_VERIFY_KEYS`, `ADMIN_COMMAND_VERIFY_KEYS` | S | Lists: rotation-ready. |
 | `AUTH_JWKS_URL`, `AUTH_ISSUER`, `AUTH_AUDIENCE`, `ALLOWED_ORIGINS`, `ALLOWED_ORIGIN_REGEX`, `PLATFORM_INSTITUTION_ID`, `INTEGRATION_PEER_URL`, `INTEGRATION_PUBLIC_BASE_URL`, `CLIENT_APP_URL`, `ESIGN_EMAIL_FROM`, flags/intervals/pool sizes | C | |
 
-### `ficium-auth`
+### `ficium-auth` (retired 11 Dec 2026)
+
+ficium-auth was replaced by Keycloak (ADR 0008). Its service, sync and every value below are to be
+deleted; nothing reads them. Kept here until the Doppler project is removed.
+
 | Name | Kind | Notes |
 |---|---|---|
 | `DB_URL` | S | |

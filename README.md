@@ -19,7 +19,7 @@ and the decision records in [docs/adr/](docs/adr/README.md).
 ```
 portal.ficium.net (Caddy)
   ├── /          → ficium-portal  (React SPA)
-  ├── /auth/*    → ficium-auth    (FastAPI auth service)
+  ├── /realms/*  → identity       (Keycloak, ficium-identity)
   ├── /api/*     → ficium-portal-api (FastAPI business logic)
   └── /scoring/* → ficium-rating-engine (Railway / internal)
 ```

@@ -5,7 +5,6 @@ test.describe("transport security", () => {
   const hosts: Record<string, string> = {
     identity: `${T.identity}/realms/ficium/.well-known/openid-configuration`,
     portalApi: `${T.portalApi}/health`,
-    auth: `${T.auth}/health/live`,
     ...Object.fromEntries(SITES.map((s) => [s.name, s.url])),
     "borrower app": T.borrowerApp,
   };
