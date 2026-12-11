@@ -30,3 +30,8 @@ output "machine_tokens" {
   } }
   sensitive = true
 }
+
+output "backups_bucket" {
+  description = "Private R2 bucket for nightly encrypted database dumps"
+  value       = cloudflare_r2_bucket.backups.name
+}
