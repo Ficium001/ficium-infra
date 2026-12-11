@@ -191,5 +191,8 @@ resource "cloudflare_zero_trust_access_application" "testers" {
   app_launcher_visible      = false
   auto_redirect_to_identity = true
   allowed_idps              = local.otp_idps
-  policies                  = [{ id = cloudflare_zero_trust_access_policy.testers[0].id, precedence = 1 }]
+  policies = concat(
+    [{ id = cloudflare_zero_trust_access_policy.testers[0].id, precedence = 1 }],
+    local.monitor ? [{ id = cloudflare_zero_trust_access_policy.monitor[0].id, precedence = 2 }] : [],
+  )
 }

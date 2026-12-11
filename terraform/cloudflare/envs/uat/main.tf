@@ -34,3 +34,8 @@ output "machine_tokens" {
   value     = module.env.machine_tokens
   sensitive = true
 }
+
+output "monitor_token" {
+  value     = module.env.monitor_token
+  sensitive = true
+}
