@@ -25,13 +25,15 @@ test.describe("transport security", () => {
     expect(allowed === undefined || (allowed !== "*" && allowed !== "https://evil.example")).toBeTruthy();
   });
 
-  test("Keycloak token endpoint does not trust an arbitrary origin", async ({ request }) => {
-    const r = await request.fetch(`${T.identity}/realms/ficium/protocol/openid-connect/token`, {
-      method: "OPTIONS",
-      headers: { Origin: "https://evil.example", "Access-Control-Request-Method": "POST" },
+  // Keycloak answers CORS preflights for any origin by design and enforces web origins on the
+  // actual response, which is what a browser lets a page read. So the real request is checked.
+  test("Keycloak token endpoint does not let an arbitrary origin read its answer", async ({ request }) => {
+    const r = await request.post(`${T.identity}/realms/ficium/protocol/openid-connect/token`, {
+      headers: { Origin: "https://evil.example" },
+      form: { grant_type: "client_credentials", client_id: "ficium-portal" },
     });
     const allowed = r.headers()["access-control-allow-origin"];
-    expect(allowed === undefined || (allowed !== "*" && allowed !== "https://evil.example")).toBeTruthy();
+    expect(allowed === undefined || (allowed !== "*" && allowed !== "https://evil.example"), `allow-origin: ${allowed}`).toBeTruthy();
   });
 
   test("security headers on the web front ends", async ({ request }) => {
