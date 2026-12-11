@@ -63,6 +63,7 @@ test.describe("auth service refuses anonymous callers", () => {
 
 test.describe("rating engine", () => {
   test("POST /rate without an API key", async ({ request }) => {
+    test.skip(!T.rating, "the rating engine has no public address; set E2E_RATING_URL where it has one");
     const r = await request.post(`${T.rating}/rate`, { data: { type: "individual" } });
     expect([401, 503]).toContain(r.status());
   });
@@ -71,19 +72,28 @@ test.describe("rating engine", () => {
 test.describe("borrower app API refuses anonymous callers", () => {
   for (const path of ["/api/accept-bid", "/api/request-actions", "/api/chat"]) {
     test(`POST ${path}`, async ({ request }) => {
-      const r = await request.post(`${T.borrowerApp}${path}`, { data: {} });
-      expect([...REFUSED, 404, 405]).toContain(r.status());
+      const r = await request.post(`${T.borrowerApp}${path}`, { data: {}, maxRedirects: 0 });
+      // Without an Access token: Cloudflare Access's redirect (never the API). With one: the API refuses.
+      if ([302, 303].includes(r.status())) {
+        expect(r.headers().location ?? "", `${path} redirects somewhere other than Access`).toMatch(/cloudflareaccess\.com/);
+        return;
+      }
+      expect([...REFUSED, 404, 405], `${path} -> ${r.status()}`).toContain(r.status());
       await noLeak(await r.text());
     });
   }
 });
 
-test.describe("admin site API refuses anonymous callers", () => {
-  for (const path of ["/api/commission", "/api/institutions", "/api/audit", "/api/team"]) {
-    test(`GET ${path}`, async ({ request }) => {
-      const r = await request.get(`${T.admin}${path}`, { maxRedirects: 0 });
-      // Either the access gate redirects (302/303) or the API refuses.
-      expect([...REFUSED, 302, 303, 404]).toContain(r.status());
-    });
+test.describe("admin site APIs refuse callers without a staff token", () => {
+  for (const [site, base] of [["app admin", T.adminApp], ["portal admin", T.adminPortal]] as const) {
+    for (const path of ["/api/institutions", "/api/audit", "/api/team"]) {
+      test(`${site}: GET ${path}`, async ({ request }) => {
+        const r = await request.get(`${base}${path}`, { maxRedirects: 0 });
+        // Either the Access gate redirects (302/303, no service token) or the API refuses: never data.
+        expect([...REFUSED, 302, 303, 404], `${path} -> ${r.status()}`).toContain(r.status());
+        if ([302, 303].includes(r.status())) expect(r.headers().location ?? "").toMatch(/cloudflareaccess\.com/);
+        await noLeak(await r.text());
+      });
+    }
   }
 });
