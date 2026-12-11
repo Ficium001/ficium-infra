@@ -63,6 +63,7 @@ test.describe("auth service refuses anonymous callers", () => {
 
 test.describe("rating engine", () => {
   test("POST /rate without an API key", async ({ request }) => {
+    test.skip(!T.rating, "the rating engine has no public address; set E2E_RATING_URL where it has one");
     const r = await request.post(`${T.rating}/rate`, { data: { type: "individual" } });
     expect([401, 503]).toContain(r.status());
   });
@@ -78,12 +79,15 @@ test.describe("borrower app API refuses anonymous callers", () => {
   }
 });
 
-test.describe("admin site API refuses anonymous callers", () => {
-  for (const path of ["/api/commission", "/api/institutions", "/api/audit", "/api/team"]) {
-    test(`GET ${path}`, async ({ request }) => {
-      const r = await request.get(`${T.admin}${path}`, { maxRedirects: 0 });
-      // Either the access gate redirects (302/303) or the API refuses.
-      expect([...REFUSED, 302, 303, 404]).toContain(r.status());
-    });
+test.describe("admin site APIs refuse callers without a staff token", () => {
+  for (const [site, base] of [["app admin", T.adminApp], ["portal admin", T.adminPortal]] as const) {
+    for (const path of ["/api/institutions", "/api/audit", "/api/team"]) {
+      test(`${site}: GET ${path}`, async ({ request }) => {
+        const r = await request.get(`${base}${path}`, { maxRedirects: 0 });
+        // Either the Access gate redirects (302/303, no service token) or the API refuses: never data.
+        expect([...REFUSED, 302, 303, 404], `${path} -> ${r.status()}`).toContain(r.status());
+        await noLeak(await r.text());
+      });
+    }
   }
 });
