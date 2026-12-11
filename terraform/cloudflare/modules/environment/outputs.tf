@@ -35,3 +35,12 @@ output "backups_bucket" {
   description = "Private R2 bucket for nightly encrypted database dumps"
   value       = cloudflare_r2_bucket.backups.name
 }
+
+output "monitor_token" {
+  description = "Access service token for the e2e suite and the canary (UAT only): { client_id, client_secret }. Copy into Doppler ficium-monitor; never print."
+  value = length(cloudflare_zero_trust_access_service_token.monitor) == 0 ? null : {
+    client_id     = cloudflare_zero_trust_access_service_token.monitor[0].client_id
+    client_secret = cloudflare_zero_trust_access_service_token.monitor[0].client_secret
+  }
+  sensitive = true
+}

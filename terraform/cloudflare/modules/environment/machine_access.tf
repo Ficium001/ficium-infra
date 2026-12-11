@@ -61,3 +61,47 @@ resource "cloudflare_zero_trust_access_application" "machine" {
   service_auth_401_redirect = true
   policies                  = [{ id = cloudflare_zero_trust_access_policy.machine[each.key].id, precedence = 1 }]
 }
+
+# Monitor: the e2e suite (ficium-infra) and the canary (ficium-portal-api) check
+# the UAT front ends from GitHub Actions. One token, UAT only (production front
+# ends are public), allowed:
+#   - on the tester-gated front ends (whole host: pages and their API health), and
+#   - on each admin host at /sso/login only, which just hands the browser to
+#     Keycloak. The rest of the admin hosts stay staff-only; the admin APIs also
+#     need a Keycloak staff session, which the token does not give.
+locals {
+  monitor = length(local.tester_gated) > 0
+}
+
+resource "cloudflare_zero_trust_access_service_token" "monitor" {
+  count      = local.monitor ? 1 : 0
+  account_id = var.account_id
+  name       = "ficium-${var.env}-monitor"
+  duration   = "8760h"
+}
+
+resource "cloudflare_zero_trust_access_policy" "monitor" {
+  count      = local.monitor ? 1 : 0
+  account_id = var.account_id
+  name       = "ficium-${var.env}-monitor-token"
+  decision   = "non_identity"
+  include    = [{ service_token = { token_id = cloudflare_zero_trust_access_service_token.monitor[0].id } }]
+}
+
+resource "cloudflare_zero_trust_access_application" "admin_sso_login" {
+  for_each = local.monitor ? local.staff_gated : {}
+
+  account_id                = var.account_id
+  name                      = "ficium-${var.env}-${each.key}-sso-login"
+  domain                    = "${each.value}/sso/login"
+  type                      = "self_hosted"
+  session_duration          = "8h"
+  app_launcher_visible      = false
+  auto_redirect_to_identity = true
+  allowed_idps              = local.otp_idps
+  # Staff first, as on the rest of the host; the monitor token second.
+  policies = [
+    { id = cloudflare_zero_trust_access_policy.staff.id, precedence = 1 },
+    { id = cloudflare_zero_trust_access_policy.monitor[0].id, precedence = 2 },
+  ]
+}
