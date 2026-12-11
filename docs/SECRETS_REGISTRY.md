@@ -49,6 +49,8 @@ real customer data, move to Doppler Team for per-environment access and longer a
 | `ficium-tunnel` | `uat`, `prd` | Railway `cloudflared`: `TUNNEL_TOKEN` only |
 | `ficium-rating-engine` | `uat`, `prd` | Railway `ficium-rating-engine` (move from US West to Singapore) |
 | `cloudflare-terraform` | `prd` (account-wide admin keys) | GitHub environments `cloudflare-uat`, `cloudflare-prd` on `ficium-infra` |
+| `ficium-backups` | `uat`, `prd` | GitHub environment `backups` on `ficium-infra` (nightly dump: write token, DB logins) |
+| `ficium-backups-restore` | `uat`, `prd` | GitHub environment `restore-test` on `ficium-infra` (read-only token, restore-test key) |
 | `github-ci` | `uat`, `prd` | GitHub Actions / Dependabot secrets on `ficium-portal-api` and `ficium` |
 | `ficiumdev` | `dev` | Local agent only (`doppler run`) |
 | — | `ficium-infra` self-host compose: generated per customer deployment by `scripts/generate-secrets.sh`, never in Ficium's Doppler | — |
