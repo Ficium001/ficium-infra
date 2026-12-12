@@ -50,7 +50,7 @@ Access service token (or a path-scoped bypass); it has its own secret too.
    Zone: Zone Settings, Zone, DNS, DNSSEC, Zone WAF, Cache Rules: Edit;
    Account: Cloudflare Tunnel, Access: Apps and Policies, Access: Service
    Tokens, Access: Organizations, Identity Providers, and Groups, Workers R2
-   Storage, Zero Trust: Edit. TTL 90 days.
+   Storage, Workers Scripts, Zero Trust: Edit. TTL 90 days.
 8. Put both tokens in Doppler (`cloudflare-terraform` project):
    `CLOUDFLARE_API_TOKEN`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`
    (the R2 token pair). Never in this repo.
