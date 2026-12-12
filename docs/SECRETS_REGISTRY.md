@@ -124,8 +124,9 @@ may ever be added here (it's a browser-only app).
 | `RESEND_API_KEY` | S | Own key. |
 | `APP_SERVICE_SECRET` | S | Reference to `ficium-app`. |
 | `INTEGRATION_I2B_SIGNING_KEY` | S | HMAC; same value as app `INTEGRATION_I2B_VERIFY_KEYS`. |
+| `KEYCLOAK_PROVISIONER_SECRET` | S | Client secret of the Keycloak service account that creates and resets bank users (manage-users, view-events). Rotate in Keycloak, then here. |
 | `INTEGRATION_B2I_VERIFY_KEYS`, `INTEGRATION_ACCEPTANCE_VERIFY_KEYS`, `ADMIN_COMMAND_VERIFY_KEYS` | S | Lists: rotation-ready. |
-| `AUTH_JWKS_URL`, `AUTH_ISSUER`, `AUTH_AUDIENCE`, `ALLOWED_ORIGINS`, `ALLOWED_ORIGIN_REGEX`, `PLATFORM_INSTITUTION_ID`, `INTEGRATION_PEER_URL`, `INTEGRATION_PUBLIC_BASE_URL`, `CLIENT_APP_URL`, `ESIGN_EMAIL_FROM`, flags/intervals/pool sizes | C | |
+| `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE`, `KEYCLOAK_STAFF_ISSUER`, `KEYCLOAK_INTERNAL_URL`, `ALLOWED_ORIGINS`, `ALLOWED_ORIGIN_REGEX`, `PLATFORM_INSTITUTION_ID`, `INTEGRATION_PEER_URL`, `INTEGRATION_PUBLIC_BASE_URL`, `CLIENT_APP_URL`, `ESIGN_EMAIL_FROM`, flags/intervals/pool sizes | C | |
 
 ### `ficium-auth` (retired 11 Dec 2026)
 
@@ -199,7 +200,7 @@ Do one item at a time. Each: **create new → put in Doppler → sync/redeploy �
 7. **`CRON_SECRET` (app, admin), `INTERNAL_API_SECRET`, `APP_SERVICE_SECRET`.** Update Supabase Vault in the same
    change where a copy exists.
 8. **Provider keys** (Anthropic, OpenAI, Resend): issue one per service, then revoke the shared one.
-9. **`ESIGN_OTP_PEPPER`, `REDIS_PASSWORD`, `RATING_ENGINE_API_KEY`.**
+9. **`ESIGN_OTP_PEPPER`, `RATING_ENGINE_API_KEY`.**
 
 ### Blocked until code changes
 - **Code gap 1, JWT signing key:** `ficium-auth` hard-codes `kid = "ficium-auth-rs256-v1"` and serves one key.

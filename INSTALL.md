@@ -1,5 +1,11 @@
 # Ficium Platform — Installation Guide
 
+> **Out of date (Dec 2026).** Steps 3–9 set up `ficium-auth`, RSA JWT keys, Redis and the
+> `auth_portal` schema. All four are retired: Keycloak (ficium-identity) is the only identity
+> (ADR 0008) and nothing uses Redis. For the self-host stack use README.md, ARCHITECTURE.md,
+> `.env.example` and `scripts/generate-secrets.sh`; the Portal DB schema is ficium-portal-api
+> `db/baseline`. This guide will be rewritten after go-live.
+
 Complete step-by-step guide to set up the Ficium institution portal platform from scratch.
 
 ## Prerequisites
