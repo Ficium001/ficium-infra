@@ -52,9 +52,8 @@ cp .env.example .env
 |--------------------|-----------------|----------------------------|
 | caddy              | 80/443          | Reverse proxy, TLS, headers |
 | portal             | 80              | React SPA                  |
-| auth               | 8000            | Authentication service     |
+| identity           | 8080            | Keycloak (sign-in, MFA)    |
 | api                | 8001            | Business logic API         |
-| redis              | 6379            | Sessions, cache, rate limit |
 
 ## Security
 

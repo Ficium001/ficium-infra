@@ -27,26 +27,26 @@ run on Vercel/Railway and this repo is not used; its reason to exist is the
                 │   Caddy  (portal.ficium.net)  │   network: dmz
                 │   reverse proxy + TLS          │
                 └───┬───────┬───────┬───────────┘
-        /           │  /auth/* │ /api/*   │ /scoring/*
-        ▼           ▼          ▼          ▼
-   ┌─────────┐ ┌──────────┐ ┌────────┐ ┌────────────────────┐
-   │ portal  │ │  auth    │ │  api   │ │ rating-engine       │
-   │ (SPA)   │ │ (FastAPI)│ │(FastAPI)│ │ (internal/Railway) │
-   └─────────┘ └────┬─────┘ └───┬────┘ └────────────────────┘
-                    │           │            network: internal
-                    ▼           ▼
-              ┌──────────┐ ┌──────────┐
-              │  redis   │ │   db     │
-              │ (7.2)    │ │ Postgres │
-              └──────────┘ └──────────┘
+        /           │ /realms/* │ /api/*   │ /scoring/*
+        ▼           ▼           ▼          ▼
+   ┌─────────┐ ┌───────────┐ ┌────────┐ ┌────────────────────┐
+   │ portal  │ │ identity  │ │  api   │ │ rating-engine       │
+   │ (SPA)   │ │ (Keycloak)│ │(FastAPI)│ │ (internal/Railway) │
+   └─────────┘ └─────┬─────┘ └───┬────┘ └────────────────────┘
+                     │           │            network: internal
+                     ▼           ▼
+                 ┌──────────────────┐
+                 │   db (Postgres)  │   network: db
+                 └──────────────────┘
 
-  Networks:  dmz (Caddy + public-facing)   ·   internal (data tier, no ingress)
-  Containers: ficium_caddy, ficium_portal, auth (2 replicas), api (2 replicas),
-              ficium_redis, ficium_db   (+ optional prometheus/grafana, commented)
+  Networks:  dmz (Caddy + public-facing)   ·   internal   ·   db (data tier, no ingress)
+  Containers: ficium_caddy, ficium_portal, identity, api (2 replicas)
+              (+ optional prometheus/grafana, commented). No Redis: nothing reads it;
+              the API's rate limit is per replica (ADR 0007).
 ```
 
-Caddy is the only container with public ingress; `db` and `redis` sit on the
-`internal` network with no exposed ports. The data tier is unreachable from
+Caddy is the only container with public ingress; `db` sits on the
+`db` network with no exposed ports. The data tier is unreachable from
 outside the compose network — defence in depth for a bank deployment.
 
 ---

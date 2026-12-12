@@ -20,10 +20,10 @@ error() { log "ERROR: $*"; exit 1; }
 [ -f "$ROOT_DIR/.env" ] || error ".env file not found. Copy .env.example and fill in values."
 source "$ROOT_DIR/.env"
 
-[ -z "${JWT_SECRET:-}" ]        && error "JWT_SECRET not set"
 [ -z "${DB_URL:-}" ]            && error "DB_URL not set"
-[ -z "${REDIS_PASSWORD:-}" ]    && error "REDIS_PASSWORD not set"
 [ -z "${ENCRYPTION_KEY:-}" ]    && error "ENCRYPTION_KEY not set"
+[ -z "${KC_DB_PASSWORD:-}" ]    && error "KC_DB_PASSWORD not set"
+[ -z "${KEYCLOAK_ISSUER:-}" ]   && error "KEYCLOAK_ISSUER not set"
 
 log "Starting Ficium Platform deployment — ENV=$ENV DOMAIN=$DOMAIN"
 
@@ -44,15 +44,9 @@ fi
 # ── Rolling deploy (zero downtime) ────────────────────────────
 log "Deploying services..."
 if [ "$SERVICE" = "all" ]; then
-  # Start infrastructure first
-  docker compose up -d redis
-  log "Waiting for Redis..."
-  sleep 5
-
-  # Auth service (2 replicas, rolling)
-  docker compose up -d --no-deps auth
-  log "Waiting for auth service..."
-  sleep 10
+  # Identity first: the API refuses every request until Keycloak answers.
+  # --wait returns once its healthcheck (/health/ready) passes.
+  docker compose up -d --wait identity
 
   # API service
   docker compose up -d --no-deps api
@@ -83,8 +77,11 @@ check_health() {
 }
 
 check_health "https://$DOMAIN/health"      "Caddy"
-check_health "http://localhost:8000/health" "Auth service"
-check_health "http://localhost:8001/health" "API service"
+# The API publishes no host port, so ask Compose for its healthcheck result.
+for svc in identity api; do
+  docker compose ps --format '{{.Service}} {{.Health}}' "$svc" | grep -q " healthy" \
+    && log "✓ $svc healthy" || error "$svc is not healthy (docker compose ps $svc)"
+done
 
 # ── Cleanup old images ─────────────────────────────────────────
 log "Cleaning up old images..."

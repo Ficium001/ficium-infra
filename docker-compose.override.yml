@@ -24,6 +24,3 @@ services:
     ports:
       - "3000:80"
 
-  redis:
-    ports:
-      - "6379:6379"               # expose for redis-cli debugging
