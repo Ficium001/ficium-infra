@@ -121,9 +121,8 @@ Only after the zone plan applies cleanly and the records match:
 ## Rules
 
 - No dashboard edits. A change made by hand is overwritten on the next apply.
-- HSTS starts at one day (`hsts_max_age`). Raise to a year once every
-  subdomain, including email tracking links, is confirmed HTTPS-only.
-  Preload stays off: it cannot be undone quickly.
+- HSTS is one year (`hsts_max_age`, raised from one day on 12 Dec; the e2e suite
+  requires at least six months). Preload stays off: it cannot be undone quickly.
 - OWASP rules run on UAT first. Set `owasp_on_prd = true` once UAT has run a
   week without false blocks.
 - The production stack is applied only from a reviewed `main` commit.
