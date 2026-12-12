@@ -27,8 +27,8 @@ resource "cloudflare_ruleset" "waf_managed" {
 }
 
 # Rate limits. Pro allows two rules, so they guard the two places a password
-# or a one-time code can be guessed. ficium-auth keeps its own lockout; this
-# is the outer lock.
+# or a one-time code can be guessed. Keycloak keeps its own lockout (brute-force
+# detection, verify.sh); this is the outer lock.
 resource "cloudflare_ruleset" "ratelimit" {
   zone_id = local.zone_id
   name    = "ficium rate limits"
@@ -37,8 +37,8 @@ resource "cloudflare_ruleset" "ratelimit" {
 
   rules = [
     {
-      description = "ficium-auth: every POST (sign-in, MFA, reset), direct or via an admin host's /auth, per IP"
-      expression  = "http.request.method eq \"POST\" and (http.host in ${local.auth_set} or (http.host in ${local.admin_set} and starts_with(http.request.uri.path, \"/auth/\")))"
+      description = "Keycloak: every POST to a realm (password, code, passkey, reset, token), per IP"
+      expression  = "http.request.method eq \"POST\" and http.host in ${local.identity_set} and starts_with(http.request.uri.path, \"/realms/\")"
       action      = "block"
       enabled     = true
       ratelimit = {

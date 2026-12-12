@@ -7,8 +7,9 @@
 	handle /health {
 		respond "ok" 200
 	}
-	handle /auth/* {
-		reverse_proxy auth:8000
+	@identity path /realms/* /resources/*
+	handle @identity {
+		reverse_proxy identity:8080
 	}
 	handle /api/* {
 		reverse_proxy api:8001

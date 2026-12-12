@@ -26,8 +26,10 @@ locals {
   api_set   = "{${join(" ", [for h in local.api_hosts : "\"${h}\""])}}"
   app_set   = "{${join(" ", [for h in local.app_hosts : "\"${h}\""])}}"
   admin_set = "{${join(" ", [for h in local.admin_hosts : "\"${h}\""])}}"
-  auth_set  = "{\"${module.prd.apis["auth"]}\" \"${module.uat.apis["auth"]}\"}"
   owasp_set = "{${join(" ", [for h in(var.owasp_on_prd ? concat(local.uat_hosts, values(module.prd.apis), values(module.prd.frontends), values(module.prd.admin)) : local.uat_hosts) : "\"${h}\""])}}"
+
+  # Keycloak (sign-in for banks and staff, ADR 0008).
+  identity_set = "{\"${module.prd.apis["identity"]}\" \"${module.uat.apis["identity"]}\"}"
 }
 
 # The zone is created by hand in the bootstrap (so Cloudflare's DNS scan can

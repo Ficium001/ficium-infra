@@ -43,7 +43,12 @@ Auth (0003).
    Keycloak admin API. Realm changes applied by Keycloak's Terraform provider, with
    drift reported.
 3. **Staff login cutover.** `ficium-admin` and both admin APIs on realm `ficium-staff`.
-4. **Retire `ficium-auth`.** Remove its tables from the Portal DB (`auth_portal`),
+4. **Retire `ficium-auth` (done 11 Dec 2026, approved by KJ).** portal-api, the portal and
+   both admin sites accept and issue nothing from ficium-auth; Portal DB db/101 renames
+   `auth_portal` to `_retired_auth_portal_20261211` (hard drop on/after 2027-01-11) and
+   disables its login; the Tunnel routes, `auth-*` hostnames and the rate limit move to
+   Keycloak. Then the Railway service, its Doppler project and the repo (archived) go.
+   Original plan: Remove its tables from the Portal DB (`auth_portal`),
    the service, and its secrets.
 5. **Bank SSO** when a bank asks: an identity provider on that bank's Organization.
 

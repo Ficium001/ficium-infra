@@ -7,7 +7,6 @@ banks      = [] # shared portal API serves every bank; add a key when a bank get
 # PORT. Leave out a service until it is deployed there.
 origins = {
   borrower_api     = "http://ficium-api.railway.internal:8080"
-  auth             = "http://ficium-auth.railway.internal:8080"
   admin_app_api    = "http://admin-app-api.railway.internal:8080"
   admin_portal_api = "http://admin-portal-api.railway.internal:8080"
   portal_api       = "http://ficium-portal-api.railway.internal:8000"

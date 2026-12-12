@@ -12,8 +12,6 @@ export const T = {
   adminPortal: env("E2E_ADMIN_PORTAL_URL", "https://admin-portal-uat.ficium.net"),
   identity: env("E2E_IDENTITY_URL", "https://identity-uat.ficium.net"),
   portalApi: env("E2E_PORTAL_API_URL", "https://portal-api-uat.ficium.net"),
-  /** ficium-auth: still answers until it retires (ADR 0008 step 3d). */
-  auth: env("E2E_AUTH_URL", "https://auth-uat.ficium.net"),
   /** The rating engine has no public address; set E2E_RATING_URL only where one exists. */
   rating: env("E2E_RATING_URL", ""),
 };

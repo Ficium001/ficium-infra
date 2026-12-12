@@ -10,13 +10,9 @@ services:
     volumes:
       - ./caddy/Caddyfile.dev:/etc/caddy/Caddyfile:ro
 
-  auth:
-    environment:
-      - ENV=development
-      - JWT_ACCESS_TTL=3600        # 1 hour in dev
-      - RATE_LIMIT_LOGIN=100       # relaxed in dev
+  identity:
     ports:
-      - "8000:8000"               # expose directly for debugging
+      - "8080:8080"               # expose directly for debugging
 
   api:
     environment:

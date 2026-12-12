@@ -6,11 +6,6 @@ test.describe("services are up", () => {
     expect((await request.get(`${T.portalApi}/health`)).status()).toBe(200);
   });
 
-  test("ficium-auth /health and /health/live (until it retires)", async ({ request }) => {
-    expect((await request.get(`${T.auth}/health/live`)).status()).toBe(200);
-    expect((await request.get(`${T.auth}/health`)).status()).toBe(200);
-  });
-
   test("rating engine /", async ({ request }) => {
     test.skip(!T.rating, "the rating engine has no public address; set E2E_RATING_URL where it has one");
     const r = await request.get(`${T.rating}/`);
@@ -53,12 +48,6 @@ test.describe("sign-in keys (Keycloak, ADR 0008)", () => {
       expect(sig.some((k: { alg?: string }) => k.alg === "RS256")).toBeTruthy();
     });
   }
-
-  test("ficium-auth JWKS (until it retires)", async ({ request }) => {
-    const r = await request.get(`${T.auth}/.well-known/jwks.json`);
-    expect(r.status()).toBe(200);
-    for (const k of (await r.json()).keys) expect(k.d).toBeUndefined();
-  });
 
   test("the Keycloak admin console is not open to the internet", async ({ request }) => {
     const r = await request.get(`${T.identity}/admin/master/console/`, { maxRedirects: 0, headers: { "CF-Access-Client-Id": "", "CF-Access-Client-Secret": "" } });

@@ -59,8 +59,11 @@
 		respond "ok" 200
 	}
 
-	handle /auth/* {
-		reverse_proxy auth:8000 {
+	# Keycloak (ficium-identity): sign-in pages and their assets. /admin is
+	# deliberately not routed: the console is reached from the internal network only.
+	@identity path /realms/* /resources/*
+	handle @identity {
+		reverse_proxy identity:8080 {
 			header_up X-Real-IP         {remote_host}
 			header_up X-Forwarded-For   {remote_host}
 			header_up X-Forwarded-Proto https
@@ -71,10 +74,9 @@
 				keepalive               30s
 				keepalive_idle_conns    10
 			}
-			health_uri      /health
+			health_uri      /health/ready
 			health_interval 10s
 			health_timeout  5s
-			lb_policy round_robin
 		}
 	}
 

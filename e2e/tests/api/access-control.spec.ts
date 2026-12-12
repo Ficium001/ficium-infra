@@ -45,19 +45,13 @@ test.describe("portal-api refuses anonymous callers", () => {
   });
 });
 
-test.describe("auth service refuses anonymous callers", () => {
-  test("GET /auth/me without a token", async ({ request }) => {
-    const r = await request.get(`${T.auth}/auth/me`);
-    expect([...REFUSED, 404]).toContain(r.status());
-  });
-
-  test("login with wrong credentials is refused without saying which part was wrong", async ({ request }) => {
-    test.skip(!LOGIN_PROBES, "failed-login probe: PRs and manual runs only");
-    const r = await request.post(`${T.auth}/auth/login`, { data: { email: "nobody@example.invalid", password: "Wrong-password-123!" } });
-    expect([400, 401, 403, 422, 429]).toContain(r.status());
-    const body = (await r.text()).toLowerCase();
-    expect(body).not.toContain("user not found");
-    expect(body).not.toContain("no such user");
+test.describe("Keycloak refuses what it must", () => {
+  test("no password grant: a script cannot trade a password for a token", async ({ request }) => {
+    const r = await request.post(`${T.identity}/realms/ficium/protocol/openid-connect/token`, {
+      form: { grant_type: "password", client_id: "ficium-portal", username: "nobody@example.invalid", password: "Wrong-password-123!" },
+    });
+    expect([400, 401]).toContain(r.status());
+    expect((await r.text()).toLowerCase()).not.toContain("access_token");
   });
 });
 
