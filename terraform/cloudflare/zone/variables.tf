@@ -18,9 +18,9 @@ variable "uat_banks" {
 }
 
 variable "hsts_max_age" {
-  description = "Start at one day; raise to 31536000 once every subdomain is confirmed HTTPS-only."
+  description = "One year (raised 12 Dec: every subdomain HTTPS-only; it had been a year by hand before). Preload stays off."
   type        = number
-  default     = 86400
+  default     = 31536000
 }
 
 variable "owasp_on_prd" {
