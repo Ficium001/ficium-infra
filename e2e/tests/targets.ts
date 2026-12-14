@@ -27,9 +27,10 @@ export const NEEDS_ACCESS = "behind Cloudflare Access: set CF_ACCESS_CLIENT_ID /
 
 /** The web front ends, each with the realm and path its sign-in starts from. */
 export const SITES = [
-  { name: "institution portal", url: T.portal, login: "/auth/login", realm: "ficium" },
-  { name: "app admin", url: T.adminApp, login: "/sso/login", realm: "ficium-staff" },
-  { name: "portal admin", url: T.adminPortal, login: "/sso/login", realm: "ficium-staff" },
+  { name: "institution portal", url: T.portal, login: "/auth/login", realm: "ficium", staffOnly: false },
+  // The monitor token opens only /sso/login on the admin hosts (ficium-infra #22); the rest stays staff-only.
+  { name: "app admin", url: T.adminApp, login: "/sso/login", realm: "ficium-staff", staffOnly: true },
+  { name: "portal admin", url: T.adminPortal, login: "/sso/login", realm: "ficium-staff", staffOnly: true },
 ] as const;
 
 /** Refused, not crashed: an unauthenticated call must get 401/403 (or 405/404 for a wrong verb). */
