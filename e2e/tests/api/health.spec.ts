@@ -13,10 +13,14 @@ test.describe("services are up", () => {
     expect((await r.json()).status).toBe("ok");
   });
 
-  for (const site of [{ name: "borrower app", url: T.borrowerApp }, ...SITES]) {
+  for (const site of [{ name: "borrower app", url: T.borrowerApp, staffOnly: false }, ...SITES]) {
     test(`${site.name} answers: its app shell, or the Access gate`, async ({ request }) => {
       const r = await request.get(site.url, { maxRedirects: 0 });
-      if (ACCESS) {
+      if (ACCESS && site.staffOnly) {
+        // Least privilege: the monitor token must NOT open a staff-only page.
+        expect([302, 303, 403], `${site.url} -> ${r.status()}`).toContain(r.status());
+        if (r.status() !== 403) expect(r.headers().location ?? "").toMatch(/cloudflareaccess\.com/);
+      } else if (ACCESS) {
         expect(r.status(), site.url).toBe(200);
         expect(r.headers()["content-type"], site.url).toContain("text/html");
       } else {
