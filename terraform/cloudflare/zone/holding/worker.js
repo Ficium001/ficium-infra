@@ -34,10 +34,10 @@ const ARROW = I('<path d="M5 12h14M13 6l6 6-6 6"/>', "currentColor", 20);
 const CHAT = I('<path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2-5.3A8.4 8.4 0 1 1 21 11.5Z"/>', "#4F46E5", 30);
 const FB = `<svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#fff"/><path d="M13.4 21.9v-7.1h2.4l.4-2.8h-2.8v-1.8c0-.8.2-1.4 1.4-1.4h1.5V6.3c-.3 0-1.1-.1-2.2-.1-2.2 0-3.6 1.3-3.6 3.8V12H8.1v2.8h2.4v7.1" fill="#1d1754"/></svg>`;
 
-const button = (href, title, sub, icon, primary) => {
-  const body = `${icon}<span class="bt"><span class="bh">${title} ${ARROW}</span><span class="bs">${sub}</span></span>`;
+const button = (href, title, sub, icon, primary, step, nudge) => {
+  const body = `<span class="num" aria-hidden="true">${step}</span>${icon}<span class="bt"><span class="bh"><span class="ttl">${title}</span>${ARROW}</span><span class="bs">${sub}</span></span>`;
   return href
-    ? `<a class="btn${primary ? " primary" : ""}" href="${href}" rel="noopener" target="_blank">${body}</a>`
+    ? `<a class="btn${primary ? " primary" : ""}${nudge ? " nudge" : ""}" href="${href}" rel="noopener" target="_blank">${body}</a>`
     : `<span class="btn off${primary ? " primary" : ""}" aria-disabled="true">${body}</span>`;
 };
 
@@ -68,7 +68,15 @@ const earlyHtml = (thanks) => { const THANKS = thanks ? `<p class="thanks" role=
   h1 span{background:linear-gradient(90deg,#4ab3ff,#6f7dff 45%,#c64bff);-webkit-background-clip:text;background-clip:text;color:transparent}
   .thanks{margin:0 0 18px;padding:12px 16px;border-radius:14px;background:rgba(74,222,128,.16);border:1px solid rgba(134,239,172,.6);color:#DCFCE7;font-weight:600;max-width:640px}
   .lead{margin:0;font-size:clamp(17px,2.2vw,24px);line-height:1.45;color:#E4E2FF;max-width:640px}
-  .btns{display:flex;flex-direction:column;gap:14px;margin-top:32px}
+  .cta{margin-top:28px;display:flex;align-items:flex-start;gap:10px;font-weight:700;font-size:17px;color:#fff}
+  .cta::before{content:"";width:10px;height:10px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 4px rgba(74,222,128,.25);flex:none;margin-top:7px}
+  .btns{display:flex;flex-direction:column;gap:14px;margin-top:14px}
+  @media (max-width:520px){.btn{gap:14px;padding:14px 16px}.btn>svg{display:none}.bt{flex:1;min-width:0}.bh{font-size:18px;gap:8px}.bs{font-size:13px}}
+  .num{flex:none;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;background:#3536DC;color:#fff}
+  .btn:not(.primary) .num{background:#fff;color:#1d1754}
+  .nudge{animation:nudge 2s ease-in-out 3}
+  @keyframes nudge{0%,100%{box-shadow:0 0 0 0 rgba(199,155,255,.0)}50%{box-shadow:0 0 0 8px rgba(199,155,255,.45)}}
+  @media (prefers-reduced-motion:reduce){.nudge{animation:none;box-shadow:0 0 0 4px rgba(199,155,255,.45)}}
   .btn{display:flex;align-items:center;gap:16px;padding:16px 22px;border-radius:20px;text-decoration:none;color:#fff;border:1.5px solid rgba(255,255,255,.75);min-height:72px;transition:transform .15s}
   .btn.primary{background:#fff;color:#14142B;border-color:#fff}
   .btn:hover{transform:translateY(-2px)}
@@ -76,6 +84,8 @@ const earlyHtml = (thanks) => { const THANKS = thanks ? `<p class="thanks" role=
   .btn.off{opacity:.6}
   .bt{display:flex;flex-direction:column}
   .bh{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;letter-spacing:-.01em}
+  .ttl{white-space:nowrap}
+  .bh svg{flex:none}
   .bs{font-size:14px;opacity:.85}
   .phone{justify-self:center;width:250px;height:470px;border-radius:44px;padding:12px;transform:rotate(10deg);
     background:linear-gradient(145deg,#3b3f8f,#14123a);box-shadow:0 30px 60px rgba(8,4,40,.55),inset 0 0 0 2px rgba(255,255,255,.18)}
@@ -111,9 +121,10 @@ const earlyHtml = (thanks) => { const THANKS = thanks ? `<p class="thanks" role=
       <div class="tag">MORE VALUE. LESS FRICTION.</div>
       <h1>We’re coming <span>soon!</span></h1>
       ${THANKS}<p class="lead">A financial marketplace to help you explore, compare and choose financial products with confidence.</p>
+      <div class="cta">${thanks ? "One more step: follow us on Facebook to hear when we launch." : "Get involved in 2 quick steps. It takes about a minute."}</div>
       <div class="btns">
-        ${button(FEEDBACK_URL, "Share your feedback", "Help shape Ficium", CHAT, true)}
-        ${button(FACEBOOK_URL, "Follow our journey", "Get the latest updates on Facebook", FB, false)}
+        ${button(FEEDBACK_URL, "Share your feedback", "Step 1 · Tell us what you need", CHAT, true, 1, !thanks)}
+        ${button(FACEBOOK_URL, "Follow our journey", "Step 2 · Get launch updates on Facebook", FB, false, 2, thanks)}
       </div>
     </div>
     <div class="phone" aria-hidden="true"><div class="screen"><div class="notch"></div>
