@@ -43,7 +43,7 @@ const button = (href, title, sub, icon, primary) => {
 
 const ROW = (icon, label) => `<div class="row">${icon}<span>${label}</span></div>`;
 
-const EARLY_HTML = `<!doctype html>
+const earlyHtml = (thanks) => { const THANKS = thanks ? `<p class="thanks" role="status">Thank you! Your feedback helps shape Ficium.</p>` : ""; return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ficium — Early access</title>
@@ -66,6 +66,7 @@ const EARLY_HTML = `<!doctype html>
   .tag{font-size:13px;font-weight:700;letter-spacing:.28em;background:linear-gradient(90deg,#9db8ff,#c79bff);-webkit-background-clip:text;background-clip:text;color:transparent}
   h1{margin:14px 0 16px;font-size:clamp(44px,11vw,76px);line-height:1;font-weight:800;letter-spacing:-.04em}
   h1 span{background:linear-gradient(90deg,#4ab3ff,#6f7dff 45%,#c64bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .thanks{margin:0 0 18px;padding:12px 16px;border-radius:14px;background:rgba(74,222,128,.16);border:1px solid rgba(134,239,172,.6);color:#DCFCE7;font-weight:600;max-width:640px}
   .lead{margin:0;font-size:clamp(17px,2.2vw,24px);line-height:1.45;color:#E4E2FF;max-width:640px}
   .btns{display:flex;flex-direction:column;gap:14px;margin-top:32px}
   .btn{display:flex;align-items:center;gap:16px;padding:16px 22px;border-radius:20px;text-decoration:none;color:#fff;border:1.5px solid rgba(255,255,255,.75);min-height:72px;transition:transform .15s}
@@ -109,7 +110,7 @@ const EARLY_HTML = `<!doctype html>
     <div>
       <div class="tag">MORE VALUE. LESS FRICTION.</div>
       <h1>We’re coming <span>soon!</span></h1>
-      <p class="lead">A financial marketplace to help you explore, compare and choose financial products with confidence.</p>
+      ${THANKS}<p class="lead">A financial marketplace to help you explore, compare and choose financial products with confidence.</p>
       <div class="btns">
         ${button(FEEDBACK_URL, "Share your feedback", "Help shape Ficium", CHAT, true)}
         ${button(FACEBOOK_URL, "Follow our journey", "Get the latest updates on Facebook", FB, false)}
@@ -132,7 +133,7 @@ const EARLY_HTML = `<!doctype html>
   <div class="feat">${I('<path d="M13 2 4 14h7l-1 8 9-12h-7Z"/>', "#4F46E5", 48)}<h2>Choose</h2><p>Find what works for you, with less friction</p></div>
 </section>
 <footer>Questions? <a href="mailto:info@ficium.net">info@ficium.net</a> · Ficium Ltd, Mauritius</footer>
-</body></html>`;
+</body></html>`; };
 
 const HEADERS = {
   "content-type": "text/html; charset=utf-8",
@@ -153,7 +154,11 @@ export default {
     if (url.pathname === "/robots.txt") return new Response("User-agent: *\nAllow: /\n", { headers: { "content-type": "text/plain" } });
     if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { allow: "GET, HEAD" } });
     const path = url.pathname.replace(/\/+$/, "") || "/";
-    if (path === "/early-access") return new Response(request.method === "HEAD" ? null : EARLY_HTML, { status: 200, headers: HEADERS });
+    if (path === "/earlyaccess") { url.pathname = "/early-access"; return Response.redirect(url.toString(), 301); }
+    if (path === "/early-access") {
+      const thanks = url.searchParams.get("thanks") === "1";
+      return new Response(request.method === "HEAD" ? null : earlyHtml(thanks), { status: 200, headers: HEADERS });
+    }
     return new Response(request.method === "HEAD" ? null : HTML, { status: url.pathname === "/" ? 200 : 404, headers: HEADERS });
   },
 };
