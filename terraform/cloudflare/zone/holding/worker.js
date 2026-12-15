@@ -24,7 +24,7 @@ const HTML = `<!doctype html>
 
 // /early-access: the brochure QR code points here, so the destinations can change without a reprint.
 // Set these once the Tally form and Facebook page exist; an empty value shows the button as "coming soon".
-const FEEDBACK_URL = "";
+const FEEDBACK_URL = "https://tally.so/r/e5BJd0";
 const FACEBOOK_URL = "https://www.facebook.com/profile.php?id=61596707978428";
 
 const LOGO = `<svg width="62" height="31" viewBox="0 0 310 153" role="img" aria-label="Ficium logo"><defs><linearGradient id="b" x1="85" y1="79" x2="266" y2="20" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#3536DC"/><stop offset=".5" stop-color="#356EF4"/><stop offset="1" stop-color="#4C90F6"/></linearGradient><linearGradient id="p" x1="85" y1="141" x2="238" y2="91" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#3A148F"/><stop offset="1" stop-color="#8231EC"/></linearGradient></defs><path d="M121.78 31.83Q131 20 146 20H251q15 0 6.28 12.21l-12.56 17.58Q236 62 221.09 63.68L99.91 77.32Q85 79 94.22 67.17Z" fill="url(#b)"/><path d="M108.1 103.75Q116 91 131 91h92q15 0 7.12 12.77l-13.24 21.46Q209 138 194 138.36l-94 2.28Q85 141 92.9 128.25Z" fill="url(#p)"/></svg>`;
