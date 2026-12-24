@@ -37,7 +37,7 @@ output "backups_bucket" {
 }
 
 output "monitor_token" {
-  description = "Access service token for the e2e suite and the canary (UAT only): { client_id, client_secret }. Copy into Doppler ficium-monitor; never print."
+  description = "Access service token for the e2e suite and the canary (UAT, and production until it is launched): { client_id, client_secret }. Copy into Doppler ficium-monitor; never print."
   value = length(cloudflare_zero_trust_access_service_token.monitor) == 0 ? null : {
     client_id     = cloudflare_zero_trust_access_service_token.monitor[0].client_id
     client_secret = cloudflare_zero_trust_access_service_token.monitor[0].client_secret

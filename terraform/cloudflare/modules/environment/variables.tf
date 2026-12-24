@@ -34,6 +34,10 @@ variable "origins" {
     condition     = alltrue([for u in values(var.origins) : can(regex("^http://[a-z0-9-]+\\.railway\\.internal:[0-9]+$", u))])
     error_message = "Origins must be Railway private URLs: http://<service>.railway.internal:<port>."
   }
+  validation {
+    condition     = contains(keys(var.origins), "identity")
+    error_message = "identity is missing: without Keycloak's address nobody can sign in to this environment."
+  }
 }
 
 variable "staff_emails" {
@@ -46,7 +50,13 @@ variable "staff_emails" {
 }
 
 variable "tester_emails" {
-  description = "Invited UAT testers (e.g. MCB). Ignored in prd."
+  description = "Invited testers (e.g. MCB, the pen testers). Ignored in production once it is launched."
   type        = list(string)
   default     = []
+}
+
+variable "launched" {
+  description = "Production only: true opens the borrower app and the bank portal to everyone. Until then only staff and testers get past Access, as in UAT."
+  type        = bool
+  default     = false
 }

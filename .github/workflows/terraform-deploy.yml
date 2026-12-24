@@ -38,7 +38,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        stack: [zone, envs/uat]
+        # envs/prd: shows what production would get. Planning reads only; applying it is a separate, manual run.
+        stack: [zone, envs/uat, envs/prd]
     defaults:
       run:
         working-directory: terraform/cloudflare/${{ matrix.stack }}

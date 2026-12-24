@@ -9,7 +9,7 @@
 # Callers:
 #   outbox_dispatch  Supabase pg_cron (App DB) -> admin app API. Both envs.
 #   keepalive        GitHub Actions -> borrower API. Only where the app host
-#                    is tester-gated (not prd, where /api/keepalive is public).
+#                    is tester-gated (not launched production, where /api/keepalive is public).
 #   app_db_jobs      App DB pg_cron/pg_net -> borrower API /api/internal
 #                    (integration dispatch, expiring-request notices, vault
 #                    extraction). Only where the app host is tester-gated.
@@ -63,8 +63,8 @@ resource "cloudflare_zero_trust_access_application" "machine" {
 }
 
 # Monitor: the e2e suite (ficium-infra) and the canary (ficium-portal-api) check
-# the UAT front ends from GitHub Actions. One token, UAT only (production front
-# ends are public), allowed:
+# the front ends from GitHub Actions. One token per environment, only while its
+# front ends are closed (launched production is public), allowed:
 #   - on the tester-gated front ends (whole host: pages and their API health), and
 #   - on each admin host at /sso/login only, which just hands the browser to
 #     Keycloak. The rest of the admin hosts stay staff-only; the admin APIs also
