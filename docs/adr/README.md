@@ -14,5 +14,6 @@ by a new record that supersedes the old one, never by editing it.
 | [0007](0007-cloudflare-environments-ha.md) | Cloudflare edge; UAT and production from day one; HA where it is cheap | Proposed | 2026-11-30 |
 | [0008](0008-keycloak-identity.md) | Keycloak replaces ficium-auth (realm per audience, Organization per bank; realms part superseded by 0009) | Accepted | 2026-12-05 |
 | [0009](0009-realm-per-bank.md) | One Keycloak realm per bank; banks set their own sign-in security | Accepted | 2026-12-14 |
+| [0011](0011-delivery-pipeline.md) | One delivery pipeline: every merge to UAT, the same build to production (replaces the release tag of 0007) | Proposed | 2026-12-24 |
 
 Context for all of them: [Target architecture](../architecture/TARGET_ARCHITECTURE.md).

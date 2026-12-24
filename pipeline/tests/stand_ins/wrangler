@@ -1,0 +1,8 @@
+#!/usr/bin/env python3
+"""Stand-in for wrangler: records what would go live."""
+import json, os, sys
+from pathlib import Path
+
+with (Path(os.environ["HOME"]) / "calls.log").open("a") as log:
+    log.write(json.dumps({"tool": "wrangler", "args": sys.argv[1:], "env": sorted(os.environ),
+                          "page": Path("dist/index.html").read_text()}) + "\n")
