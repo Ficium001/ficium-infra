@@ -1,0 +1,19 @@
+# Active test of the bank API, without a key: reads the published OpenAPI file and
+# attacks every route in it.
+env:
+  contexts:
+    - name: uat
+      urls: ["${SCAN_TARGET}"]
+      includePaths: ["${SCAN_TARGET}(/.*)?"]
+  parameters: { failOnError: true, failOnWarning: false, progressToStdout: false }
+jobs:
+  - type: openapi
+    parameters: { apiUrl: "${SCAN_TARGET}/v1/openapi.json", targetUrl: "${SCAN_TARGET}", context: uat }
+  - type: passiveScan-wait
+    parameters: { maxDuration: 5 }
+  - type: activeScan
+    parameters: { context: uat, maxScanDurationInMins: 30, maxRuleDurationInMins: 5, threadPerHost: 2, delayInMs: 50 }
+  - type: passiveScan-wait
+    parameters: { maxDuration: 5 }
+  - type: report
+    parameters: { template: traditional-json, reportDir: "${SCAN_OUT}", reportFile: "${SCAN_NAME}.json" }

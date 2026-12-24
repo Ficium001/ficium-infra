@@ -1,0 +1,21 @@
+# Passive check of one UAT web app: crawl it, read the answers, attack nothing.
+env:
+  contexts:
+    - name: uat
+      urls: ["${SCAN_TARGET}"]
+      includePaths: ["${SCAN_TARGET}(/.*)?"]
+  parameters: { failOnError: true, failOnWarning: false, progressToStdout: false }
+jobs:
+  - type: replacer
+    parameters: { deleteAllRules: true }
+    rules:
+      # Cloudflare Access service token, sent to the target only. ZAP does not fill in variables in
+      # these rules, so scan.sh writes the @...@ values into a private temporary copy of this plan.
+      - { description: access-id, url: "@SCAN_TARGET@(/.*)?", matchType: req_header, matchString: CF-Access-Client-Id, matchRegex: false, replacementString: "@CF_ACCESS_CLIENT_ID@" }
+      - { description: access-secret, url: "@SCAN_TARGET@(/.*)?", matchType: req_header, matchString: CF-Access-Client-Secret, matchRegex: false, replacementString: "@CF_ACCESS_CLIENT_SECRET@" }
+  - type: spider
+    parameters: { context: uat, url: "${SCAN_TARGET}", maxDuration: 5, maxDepth: 5, threadCount: 2 }
+  - type: passiveScan-wait
+    parameters: { maxDuration: 5 }
+  - type: report
+    parameters: { template: traditional-json, reportDir: "${SCAN_OUT}", reportFile: "${SCAN_NAME}.json" }
