@@ -1,12 +1,12 @@
 name: E2E
 
-# Read-only checks of the deployed platform (see e2e/README.md). Hourly, on
+# Read-only checks of the deployed platform (see e2e/README.md). Every 6 hours, on
 # demand, and whenever the tests change. A failure here means production is
 # down, misconfigured, or an access control regressed.
 
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '17 */6 * * *'
   workflow_dispatch:
   push:
     branches: [main]

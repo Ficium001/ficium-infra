@@ -4,7 +4,7 @@ Playwright tests of the **deployed** platform: borrower app, institution portal,
 portal-api, auth, rating engine, admin site. Unit and integration tests stay in
 each app's repo; this suite checks the running system from the outside.
 
-## What runs now (UAT, read-only, hourly)
+## What runs now (UAT, read-only, every 6 hours)
 
 Targets are the ADR 0007 hostnames (`*-uat.ficium.net`), overridable per environment
 (`tests/targets.ts`). The front ends sit behind Cloudflare Access: with a service token
