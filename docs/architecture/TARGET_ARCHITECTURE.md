@@ -16,8 +16,7 @@ This is where the platform is going, not a description of what runs today.
    browser talks to a database. No service reads another service's database.
 3. **Portable by construction.** Every runtime dependency is an open standard
    with a self-hosted equivalent: containers, Postgres, S3-compatible storage,
-   OIDC/JWT. The same images run on Railway, any cloud, or a bank's own data
-   centre.
+   OIDC/JWT. The same images run on Railway or any cloud.
 4. **Automated or not at all.** Creating a cell, migrating it, rotating its
    secrets and releasing to it are single automated actions. A manual
    per-bank step is a defect.
@@ -108,8 +107,10 @@ encryption key. Same image for every bank; the cell knows only its own
 - **Hosting.** Cell databases run on Neon (scale-to-zero, cheap when idle) or
   any Postgres 17+. Supabase-only features (`pg_cron`, `pg_net`, `vault`,
   Storage, `auth.users`) stay out of cells.
-- **On-prem.** A bank that self-hosts runs its cell in its own data centre:
-  same image, its own Postgres, connected to the hub only by signed events.
+- **On-premise.** The bank keeps its clients' details and documents in its own
+  database (Oracle, PostgreSQL, SQL Server, MySQL) and runs a small connector
+  beside it, which calls the portal API. Its cell at Ficium holds references
+  only ([0010](../adr/0010-on-premise-banks-keep-their-clients-data.md)).
 - **Large banks** can additionally get dedicated workers, maintenance windows
   and scaling without affecting anyone else.
 
@@ -191,7 +192,8 @@ reporting store. No query ever spans two cells.
 ## 8. Not doing
 
 - Microservices beyond the services above.
-- Kubernetes for the SaaS (a Helm chart only for banks that self-host).
+- Kubernetes.
+- A copy of the portal inside a bank (0010).
 - Kafka, or a move to AWS, before measured need.
 - A shared database for banks.
 
@@ -206,7 +208,7 @@ reporting store. No query ever spans two cells.
 | Migrations | Ledgers on every database (`ops.schema_migration`, `admin.migration_applied`, admin `meta.schema_migration`). Portal runner is fleet-aware, and new cells build from a verified schema snapshot of live (`db/baseline/`, Nov 20 2026; a cell built from it matched live line for line on plain Postgres 17) | `064_api_traffic.sql` merged Nov 17 but not applied on live. Still Supabase-shaped inside the snapshot: legacy `identity.*` keys to `auth.users` (stubbed), one `pg_cron` job needing a worker, dead `institution._call_provision_user` calling a missing `http` extension |
 | Supabase coupling | `auth.uid()` in ~53 files, `pg_cron`, `pg_net`, `vault`, Storage | Auth shim exists for the Portal DB; jobs to workers; storage behind an S3 interface |
 | Hard-coded hosts | Railway/Vercel URLs as config defaults in portal-api, auth, portal, borrower app | Required settings that fail closed |
-| Self-hosted stack (this repo) | `docker-compose.yml` builds `ficium-portal/Dockerfile`, which does not exist; no Postgres service despite the on-prem model; rating engine absent; SAML/LDAP are config fields only (`ficium-auth/src/providers/` is empty) | Working compose and Helm chart built from the cell images |
+| Self-hosted stack (this repo) | `docker-compose.yml` builds `ficium-portal/Dockerfile`, which does not exist; no Postgres service despite the on-prem model; rating engine absent; SAML/LDAP are config fields only (`ficium-auth/src/providers/` is empty) | None for on-premise banks: they run the connector (0010). Only a bank that wants the whole portal in its own cloud would need it |
 | Rating engine | No callers; root container on Python 3.11 | Fold into the Institution API as a library |
 | Contract package | Borrower app installs it from GitHub with a token in the Vercel install step; `ficium-portal-api` installs it from an archive URL that 404s since `ficium-integration` went private (CI and image build broken) | npm package on GitHub Packages; Python wheel vendored and hash-pinned |
 | Admin | Segregated sites and Neon DB; one legacy direct App DB path (`sync-db.ts`) | HTTPS `/admin/v1` only |
@@ -221,4 +223,4 @@ reporting store. No query ever spans two cells.
 5. Control plane: provisioning, then staged releases and the fleet page.
 6. Borrower API, endpoint by endpoint, until the borrower app has no database SDK.
 7. Workers replace `pg_cron`/`pg_net`; storage behind S3; hard-coded hosts removed.
-8. Self-hosted bundle: compose and Helm from the same images.
+8. On-premise banks: client data in the bank's own database (0010, `ficium-portal-api/connector`). Replaces the self-hosted bundle.

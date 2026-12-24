@@ -544,14 +544,10 @@ SAML_METADATA_URL=https://bank.com/saml/metadata
 DB_URL=postgresql://...<bank's postgres>
 ```
 
-### On-prem (bank's datacenter)
-```env
-AUTH_PROVIDER=ldap
-LDAP_URL=ldap://bank-dc.internal
-LDAP_BASE_DN=dc=bank,dc=com
-DB_URL=postgresql://...<internal postgres>
-SESSION_COOKIE_DOMAIN=portal.bank.internal
-```
+### On-premise (client data in the bank's own database)
+Nothing of this stack. The bank uses Ficium's portal and runs one small program, the connector,
+beside its Oracle, PostgreSQL, SQL Server or MySQL database:
+[ADR 0010](docs/adr/0010-on-premise-banks-keep-their-clients-data.md).
 
 ---
 

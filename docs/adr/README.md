@@ -5,7 +5,7 @@ by a new record that supersedes the old one, never by editing it.
 
 | # | Decision | Status | Date |
 |---|---|---|---|
-| [0001](0001-cell-per-bank.md) | Every bank gets its own cell: API, database, key | Accepted | 2026-11-20 |
+| [0001](0001-cell-per-bank.md) | Every bank gets its own cell: API, database, key (on-prem part superseded by 0010) | Accepted | 2026-11-20 |
 | [0002](0002-segregated-admin.md) | Admin stays segregated; changes only through `/admin/v1` | Accepted | 2026-11-20 |
 | [0003](0003-identity-per-cell-audience.md) | Shared identity, one token audience per cell | Accepted | 2026-11-20 |
 | [0004](0004-marketplace-hub.md) | A marketplace hub is the only shared bank-facing data | Accepted | 2026-11-20 |
@@ -14,5 +14,6 @@ by a new record that supersedes the old one, never by editing it.
 | [0007](0007-cloudflare-environments-ha.md) | Cloudflare edge; UAT and production from day one; HA where it is cheap | Proposed | 2026-11-30 |
 | [0008](0008-keycloak-identity.md) | Keycloak replaces ficium-auth (realm per audience, Organization per bank; realms part superseded by 0009) | Accepted | 2026-12-05 |
 | [0009](0009-realm-per-bank.md) | One Keycloak realm per bank; banks set their own sign-in security | Accepted | 2026-12-14 |
+| [0010](0010-on-premise-banks-keep-their-clients-data.md) | An on-premise bank keeps its clients' data in its own database; the portal stays with Ficium | Proposed | 2026-12-24 |
 
 Context for all of them: [Target architecture](../architecture/TARGET_ARCHITECTURE.md).

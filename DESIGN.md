@@ -3,8 +3,8 @@
 _Last updated: 24 June 2026_
 
 ## 1. Why a dedicated infra repo
-SaaS runs on managed platforms (Vercel/Railway), but client-cloud and on-prem
-banks need the whole stack inside their own network. This repo packages that:
+SaaS runs on managed platforms (Vercel/Railway), but client-cloud
+banks need the whole stack inside their own network (on-premise banks do not: ADR 0010). This repo packages that:
 one `docker-compose` topology, one reverse proxy, environment-selected auth and
 database — so a self-hosted deployment is a config exercise, not a re-architecture.
 
@@ -15,9 +15,9 @@ attack surface to a single front door and makes the data tier physically
 unreachable from outside the compose network.
 
 ## 3. Environment-selected deployment model
-The SaaS/PaaS/on-prem distinction is expressed entirely through environment
+The SaaS/PaaS distinction is expressed entirely through environment
 (`AUTH_PROVIDER`, `DB_URL`, domains), not through divergent compose files. One
-artifact, three deployments — the same lift-and-shift principle the API layer
+artifact, two deployments — the same lift-and-shift principle the API layer
 follows, applied to orchestration.
 
 ## 4. Path-based routing
