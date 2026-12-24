@@ -125,6 +125,7 @@ may ever be added here (it's a browser-only app).
 | `APP_SERVICE_SECRET` | S | Reference to `ficium-app`. |
 | `INTEGRATION_I2B_SIGNING_KEY` | S | HMAC; same value as app `INTEGRATION_I2B_VERIFY_KEYS`. |
 | `KEYCLOAK_PROVISIONER_SECRET` | S | Client secret of the Keycloak service account that creates and resets bank users (manage-users, view-events). Rotate in Keycloak, then here. |
+| `CONNECTOR_SIGNING_KEY` | S | Signs what goes to on-premise banks' connectors (ADR 0010). `openssl rand -base64 32`. Rotate: `<new>,<old>`, a few days later `<new>`; the connectors learn it by themselves. Together with write access to the Portal DB it could ask connected banks for client data, so guard it like `SECRETS_KEY`. |
 | `INTEGRATION_B2I_VERIFY_KEYS`, `INTEGRATION_ACCEPTANCE_VERIFY_KEYS`, `ADMIN_COMMAND_VERIFY_KEYS` | S | Lists: rotation-ready. |
 | `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE`, `KEYCLOAK_STAFF_ISSUER`, `KEYCLOAK_INTERNAL_URL`, `ALLOWED_ORIGINS`, `ALLOWED_ORIGIN_REGEX`, `PLATFORM_INSTITUTION_ID`, `INTEGRATION_PEER_URL`, `INTEGRATION_PUBLIC_BASE_URL`, `CLIENT_APP_URL`, `ESIGN_EMAIL_FROM`, flags/intervals/pool sizes | C | |
 

@@ -9,8 +9,7 @@ _Last updated: 24 June 2026_
 > Postgres service in `docker-compose.yml`, no rating engine service, and no
 > SAML/LDAP provider in `ficium-auth`.
 
-The orchestration layer for self-hosted Ficium deployments (client-cloud and
-on-prem). It composes the portal, auth, and API services behind a single Caddy
+The orchestration layer for self-hosted Ficium deployments (client cloud). It composes the portal, auth, and API services behind a single Caddy
 reverse proxy with TLS, on an isolated Docker network. In SaaS mode the services
 run on Vercel/Railway and this repo is not used; its reason to exist is the
 **lift-and-shift** deployments where everything runs inside the client's network.
@@ -57,10 +56,7 @@ outside the compose network — defence in depth for a bank deployment.
 |-------|---------------|----------|-----|
 | SaaS | password (ficium-auth) | Supabase | not this repo — Vercel/Railway |
 | Client cloud (PaaS) | SAML | bank-managed Postgres | `AUTH_PROVIDER=saml`, set `DB_URL` |
-| On-prem | LDAP | local Postgres container | `AUTH_PROVIDER=ldap`, local `db` |
-
-The same compose file serves both self-hosted models; the model is selected by
-environment, not by editing the topology.
+| On-premise | as SaaS | client data in the bank's own database, any make | not this repo: [ADR 0010](docs/adr/0010-on-premise-banks-keep-their-clients-data.md) |
 
 ---
 

@@ -9,7 +9,7 @@ and the decision records in [docs/adr/](docs/adr/README.md).
 
 > **Status, 20 Nov 2026:** the self-hosted stack below does not start yet.
 > `docker-compose.yml` builds `ficium-portal/Dockerfile`, which does not exist;
-> there is no Postgres service for the on-prem model; the rating engine is not
+> there is no Postgres service; the rating engine is not
 > included; and `AUTH_PROVIDER=saml|ldap` are configuration fields only, with no
 > provider implemented in `ficium-auth`. The gap list is in the target
 > architecture, section 9.
@@ -44,7 +44,7 @@ cp .env.example .env
 |----------|--------------------------------------|
 | SaaS     | `./scripts/deploy.sh`                |
 | PaaS     | Set AUTH_PROVIDER=saml + bank DB_URL |
-| On-prem  | Set AUTH_PROVIDER=ldap + local DB    |
+| On-premise | Not this stack: the bank keeps its client data in its own database and runs a connector ([ADR 0010](docs/adr/0010-on-premise-banks-keep-their-clients-data.md)) |
 
 ## Services
 
