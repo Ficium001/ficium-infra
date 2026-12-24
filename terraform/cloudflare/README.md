@@ -47,10 +47,11 @@ Access service token (or a path-scoped bypass); it has its own secret too.
 6. **R2 bucket** `ficium-tfstate`, private. Create an R2 API token scoped to
    that bucket only (object read and write).
 7. **API token for Terraform**, scoped to this account and zone only:
-   Zone: Zone Settings, Zone, DNS, DNSSEC, Zone WAF, Cache Rules: Edit;
+   Zone: Zone Settings, Zone, DNS, DNSSEC, Zone WAF, Cache Rules, Health
+   Checks: Edit;
    Account: Cloudflare Tunnel, Access: Apps and Policies, Access: Service
    Tokens, Access: Organizations, Identity Providers, and Groups, Workers R2
-   Storage, Workers Scripts, Zero Trust: Edit. TTL 90 days.
+   Storage, Workers Scripts, Zero Trust, Notifications: Edit. TTL 90 days.
 8. Put both tokens in Doppler (`cloudflare-terraform` project):
    `CLOUDFLARE_API_TOKEN`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`
    (the R2 token pair). Never in this repo.
