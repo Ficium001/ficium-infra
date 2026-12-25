@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Stand-in for Railway's tool: keeps deployments in $HOME/state.json, newest first."""
+import json, os, sys
+from pathlib import Path
+
+home = Path(os.environ["HOME"])
+state = json.loads((home / "state.json").read_text())
+args = sys.argv[1:]
+with (home / "calls.log").open("a") as log:
+    log.write(json.dumps({"tool": "railway", "args": args, "env": sorted(os.environ), "image": os.environ.get("IMAGE"),
+                          "registry_user": os.environ.get("REGISTRY_USER")}) + "\n")
+
+
+def finish(service, image):
+    found = state["deployments"][service]
+    healthy = image not in state["unhealthy"]
+    if healthy:
+        for d in found:
+            d["status"] = "REMOVED" if d["status"] == "SUCCESS" else d["status"]
+    found.insert(0, {"id": f"d{len(found)}", "createdAt": f"2026-01-01T00:00:{len(found):02d}Z",
+                     "status": "SUCCESS" if healthy else "FAILED", "meta": {"image": image}})
+
+
+if args[:2] == ["config", "apply"]:
+    image = os.environ["IMAGE"]
+    for service, source in state["source"].items():
+        if source != image:  # Railway starts nothing when nothing changed
+            state["source"][service] = image
+            state["pending"].append([service, image, state["delay"]])
+elif args[:2] == ["deployment", "list"] and state.get("stumbles"):
+    state["stumbles"] -= 1
+    (home / "state.json").write_text(json.dumps(state))
+    sys.exit("stand-in: 503")
+elif args[:2] == ["deployment", "list"]:
+    # A deployment shows up a few looks after the change, as it does on Railway.
+    waiting = []
+    for service, image, looks in state["pending"]:
+        if looks:
+            waiting.append([service, image, looks - 1])
+        else:
+            finish(service, image)
+    state["pending"] = waiting
+    print(json.dumps(state["deployments"][args[args.index("--service") + 1]]))
+else:
+    sys.exit(f"stand-in: unexpected {args}")
+(home / "state.json").write_text(json.dumps(state))

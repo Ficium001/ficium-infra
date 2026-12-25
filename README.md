@@ -38,6 +38,10 @@ cp .env.example .env
 ./scripts/deploy.sh
 ```
 
+## Delivery to UAT and production
+
+How a merge in an app repository reaches UAT, how to go back, and which keys it needs: [docs/PIPELINE.md](docs/PIPELINE.md).
+
 ## Deployment models
 
 | Model    | Command                              |

@@ -1,0 +1,116 @@
+name: Build
+
+# Called by an app repository when a commit lands on its main (docs/PIPELINE.md). Waits for that commit's own
+# checks, builds it once, signs the result, and has deploy.yml put it on UAT. Production later gets the same
+# build, by its digest.
+#
+# It runs in the app repository, with that repository's token. The one secret of ours it holds can start this
+# repository's workflows, not change them: no key to a server, site or database ever enters an app repository.
+
+on:
+  workflow_call:
+    secrets:
+      PIPELINE_TOKEN:
+        description: Fine-grained token for ficium-infra only, Actions read and write
+        required: true
+
+permissions: {}
+
+jobs:
+  checks:
+    name: Checks passed
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions: { contents: read, checks: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Wait for the checks named in deploy/pipeline.json
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mapfile -t names < <(jq -r '.checks[]' deploy/pipeline.json)
+          for name in "${names[@]}"; do
+            for ((look = 1; ; look++)); do
+              state=$(gh api --method GET "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" -f check_name="$name" \
+                --jq '[.check_runs[] | .conclusion // "running"] | unique | join(" and ")') || state=running # ask again
+              case "$state" in
+                success) echo "$name passed"; break ;;
+                *running*) ;;
+                "") [ "$look" -lt 40 ] || { echo "::error title=Not built::this commit has no check called $name"; exit 1; } ;;
+                *) echo "::error title=Not built::$name: $state"; exit 1 ;;
+              esac
+              sleep 15
+            done
+          done
+
+  build:
+    name: Build and sign
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write # ghcr.io/ficium001/<component> and <component>-files
+      id-token: write # the signature, which names this workflow, the repository and the commit
+    outputs:
+      files: ${{ steps.push.outputs.files }}
+      server: ${{ steps.push.outputs.server }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 } # no cache: a release is built from nothing but the commit and its lock file
+      - name: Build
+        run: |
+          mapfile -t commands < <(jq -r '.build[]?' deploy/pipeline.json)
+          for command in "${commands[@]}"; do
+            echo "::group::$command"; bash -euo pipefail -c "$command"; echo "::endgroup::"
+          done
+      - name: Push
+        id: push
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          component=$(jq -r .component deploy/pipeline.json)
+          [ "$component" = "${GITHUB_REPOSITORY#*/}" ] || { echo "::error::deploy/pipeline.json is of $component"; exit 1; }
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          push() { # push <output> <image> <docker build arguments>: outputs the image by its digest
+            local output=$1 image="ghcr.io/ficium001/$2"; shift 2
+            docker buildx build --push --provenance=false --metadata-file "$RUNNER_TEMP/$output.json" \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" --tag "$image:$GITHUB_SHA" "$@"
+            echo "$output=$image@$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/$output.json")" | tee -a "$GITHUB_OUTPUT"
+          }
+          mapfile -t paths < <(jq -r '.files[]' deploy/pipeline.json)
+          mkdir "$RUNNER_TEMP/files" && cp -R --parents deploy "${paths[@]}" "$RUNNER_TEMP/files"
+          printf 'FROM scratch\nCOPY . /\n' > "$RUNNER_TEMP/Dockerfile"
+          push files "$component-files" --file "$RUNNER_TEMP/Dockerfile" "$RUNNER_TEMP/files"
+          server=$(jq -r '.server // empty' deploy/pipeline.json)
+          [ -z "$server" ] || push server "$component" --file "$server" .
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign
+        env:
+          FILES: ${{ steps.push.outputs.files }}
+          SERVER: ${{ steps.push.outputs.server }}
+        run: cosign sign --yes "$FILES" ${SERVER:+"$SERVER"}
+
+  uat:
+    name: On UAT
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions: {}
+    steps:
+      - name: Deploy, and wait for the result
+        env:
+          GH_TOKEN: ${{ secrets.PIPELINE_TOKEN }}
+          FILES: ${{ needs.build.outputs.files }}
+          SERVER: ${{ needs.build.outputs.server }}
+        run: |
+          actions=repos/Ficium001/ficium-infra/actions
+          run=$(gh api "$actions/workflows/deploy.yml/dispatches" -H "X-GitHub-Api-Version: 2026-03-10" -f ref=main \
+            -f "inputs[component]=${GITHUB_REPOSITORY#*/}" -f "inputs[commit]=$GITHUB_SHA" \
+            -f "inputs[files]=$FILES" -f "inputs[server]=$SERVER" --jq .workflow_run_id)
+          page="$GITHUB_SERVER_URL/Ficium001/ficium-infra/actions/runs/$run"
+          echo "::notice title=Deployment::$page"
+          until state=$(gh api "$actions/runs/$run" --jq '.conclusion // empty') && [ -n "$state" ]; do sleep 15; done
+          [ "$state" = success ] || { echo "::error title=Not on UAT::$state, see $page"; exit 1; }

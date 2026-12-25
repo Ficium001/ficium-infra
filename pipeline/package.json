@@ -1,0 +1,13 @@
+{
+  "name": "ficium-pipeline",
+  "private": true,
+  "description": "The tools a deployment uses, pinned by package-lock.json",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "railway": "3.26.0",
+    "wrangler": "4.169.1"
+  }
+}

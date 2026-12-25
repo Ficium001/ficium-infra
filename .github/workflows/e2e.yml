@@ -1,13 +1,14 @@
 name: E2E
 
 # Read-only checks of the deployed platform (see e2e/README.md). Every 6 hours, on
-# demand, and whenever the tests change. A failure here means production is
-# down, misconfigured, or an access control regressed.
+# demand, after every deployment (deploy.yml), and whenever the tests change. A failure
+# here means UAT is down, misconfigured, or an access control regressed.
 
 on:
   schedule:
     - cron: '17 */6 * * *'
   workflow_dispatch:
+  workflow_call:
   push:
     branches: [main]
     paths: ['e2e/**', '.github/workflows/e2e.yml']
@@ -17,8 +18,8 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: e2e-${{ github.ref }}
+concurrency:   # a newer push to a PR replaces its run; no other run ever cancels another
+  group: e2e-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:

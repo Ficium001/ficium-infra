@@ -28,7 +28,7 @@ Every layer is separate, so a leaked or mistaken UAT value can never open produc
 | Neon (admin DBs) | `*-uat` | `*-prd` |
 | Vendor keys | one UAT key per vendor | one production key per vendor: AWS IAM user, Anthropic workspace, Resend API key, Twilio subaccount |
 | Signing keys | UAT JWT, MFA, HMAC, cron keys | own production set |
-| Who can deploy | merge to `main` | release tag + GitHub environment approval |
+| Who can deploy | merge to `main` | an approved release ([ADR 0011](adr/0011-delivery-pipeline.md)) |
 | Data | synthetic only | real |
 
 Each Doppler sync connects **one config to one target** (e.g. `ficium-auth/uat` → Railway `ficium-uat` / `ficium-auth`).
@@ -48,6 +48,8 @@ real customer data, move to Doppler Team for per-environment access and longer a
 | ~~`ficium-auth`~~ | `uat`, `prd` | **Retired 11 Dec 2026** (ADR 0008 step 4): delete the project once the service is gone |
 | `ficium-tunnel` | `uat`, `prd` | Railway `cloudflared`: `TUNNEL_TOKEN` only |
 | `ficium-rating-engine` | `uat`, `prd` | Railway `ficium-rating-engine` (move from US West to Singapore) |
+| `ficium-pipeline` | `uat`, `prd` | GitHub environments `uat`, later `production`, on `ficium-infra`: every key that can deploy ([PIPELINE.md](PIPELINE.md), Keys) |
+| `ficium-deploy` | `uat` | Actions secrets on `ficium`, `ficium-portal`, `ficium-admin`: `PIPELINE_TOKEN`, which starts deployments, and `CLOUDFLARE_WORKERS_TOKEN` until that repository is on the pipeline |
 | `cloudflare-terraform` | `prd` (account-wide admin keys) | GitHub environments `cloudflare-uat`, `cloudflare-prd` on `ficium-infra` |
 | `ficium-backups` | `uat`, `prd` | GitHub environment `backups` on `ficium-infra` (nightly dump: write token, DB logins) |
 | `ficium-backups-restore` | `uat`, `prd` | GitHub environment `restore-test` on `ficium-infra` (read-only token, restore-test key) |
@@ -173,6 +175,17 @@ Setting a password (never in git or chat): `openssl rand -hex 32`, then in the S
 project `alter role ci_readonly password '<value>';`. Through the pooler the user name is
 `ci_readonly.<project-ref>`; keep the host and port of the existing DSN (session pooler, 5432).
 A different password per database.
+
+### `ficium-pipeline`
+| Name | Kind | Notes |
+|---|---|---|
+| `RAILWAY_TOKEN` | S | Project token of that environment's Railway project. Changes every server in it. |
+| `GHCR_READ_TOKEN` | S | GitHub classic token, `read:packages` only (the registry takes no other kind). Railway stores a copy to download our builds; the pipeline renews it with every deployment. |
+| `CLOUDFLARE_WORKERS_TOKEN` | S | Publishes Workers and nothing else. |
+| `ADMIN_DB_OPERATOR_URL` | S | Neon `neondb_owner`, direct connection: migrates both admin databases. Highest blast radius in this project. |
+
+`PIPELINE_TOKEN` (S, in `ficium-deploy`): GitHub fine-grained token, `ficium-infra` only, Actions read and write. Starts
+any workflow there; cannot change one or read a key.
 
 ### `ficiumdev`
 `ANTHROPIC_API_KEY`, `FICIUM_OPENAI_API_KEY`, `GITHUB_TOKEN` (S; fine-grained PAT: Ficium repos only, Contents/PRs/
