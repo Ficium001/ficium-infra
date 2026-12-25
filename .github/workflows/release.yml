@@ -1,0 +1,60 @@
+name: Release to production
+
+# Runs when releases/production.json changes on main, and only then: it cannot be started by hand or with a token.
+# Each changed component is deployed with production's own keys (GitHub environment `production`, which asks for an
+# approval), one after the other, by the same script and from the same build as on UAT. The first failure stops the rest.
+
+on:
+  push:
+    branches: [main]
+    paths: [releases/production.json]
+
+permissions: {}
+
+concurrency: { group: production, cancel-in-progress: false }
+
+jobs:
+  plan:
+    name: Every build passed UAT
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: read, actions: read }
+    outputs: { builds: "${{ steps.plan.outputs.builds }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - id: plan
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          builds=$(python3 pipeline/release.py plan)
+          echo "builds=$builds" | tee -a "$GITHUB_OUTPUT"
+
+  deploy:
+    name: ${{ matrix.build.component }}
+    needs: plan
+    if: needs.plan.outputs.builds != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    permissions: { contents: read }
+    strategy:
+      max-parallel: 1
+      fail-fast: true
+      matrix: { build: "${{ fromJSON(needs.plan.outputs.builds) }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/deploy
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_TOKEN }}
+          ADMIN_DB_OPERATOR_URL: ${{ secrets.ADMIN_DB_OPERATOR_URL }}
+          APP_DB_OPERATOR_URL: ${{ secrets.APP_DB_OPERATOR_URL }}
+          PORTAL_DB_OPERATOR_URL: ${{ secrets.PORTAL_DB_OPERATOR_URL }}
+        with:
+          environment: production
+          component: ${{ matrix.build.component }}
+          commit: ${{ matrix.build.commit }}
+          files: ${{ matrix.build.files }}
+          server: ${{ matrix.build.server }}
