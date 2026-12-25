@@ -14,6 +14,7 @@ export default defineConfig({
   use: { trace: "retain-on-failure", extraHTTPHeaders: { "User-Agent": "ficium-e2e/1.0 (+automated test)", ...(ACCESS ?? {}) } },
   projects: [
     { name: "api", testMatch: /api\/.*\.spec\.ts/ },
+    { name: "journeys", testMatch: /journeys\/.*\.spec\.ts/ },
     { name: "web", testMatch: /web\/.*\.spec\.ts/, use: { ...devices["Desktop Chrome"] } },
     { name: "web-mobile", testMatch: /web\/.*\.spec\.ts/, use: { ...devices["Pixel 7"] } },
   ],

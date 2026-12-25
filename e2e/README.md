@@ -18,6 +18,13 @@ one, the checks that need the page itself skip and say so, and the rest still ru
 | `api/transport` | HSTS of at least 6 months on every host; nosniff and clickjacking protection; CORS does not trust arbitrary origins (portal-api, Keycloak) |
 | `web/apps` | borrower app loads cleanly; portal and both admin sites hand sign-in to the right Keycloak realm with PKCE S256 and get a sign-in page; a wrong bank password is refused without saying whether the account exists |
 
+**One journey runs too** (`journeys/bank-api`), after every deployment, on PRs and by hand: a test request gets a
+bid through the bank API, its client accepts, and the deal opens. No client is told and no fee is charged. Each run
+leaves one test deal. It needs the repository secret `E2E_BANK_API_KEY`: in the bank portal of a **test bank**, a key
+with the scopes `marketplace:read`, `bids:read`, `bids:write`, `pipeline:read`, `clients:read` and `tests:write`,
+approved by a second administrator. That bank needs the personal loan product, the Deals module, and no second person
+on bids. Without the key the journey is skipped and the report says so.
+
 The rating engine has no public address; its checks run only where `E2E_RATING_URL` is set.
 Nothing here creates business data. The failed-login probe writes a Keycloak event, so it runs
 on PRs and manual runs only, never on the schedule.
