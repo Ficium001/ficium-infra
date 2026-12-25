@@ -9,6 +9,7 @@ module "env" {
   origins       = var.origins
   staff_emails  = var.staff_emails
   tester_emails = var.tester_emails
+  launched      = var.launched
 }
 
 variable "account_id" { type = string }
@@ -20,6 +21,7 @@ variable "tester_emails" {
   type    = list(string)
   default = []
 }
+variable "launched" { type = bool }
 
 output "tunnel_id" { value = module.env.tunnel_id }
 output "ingress" { value = module.env.ingress }

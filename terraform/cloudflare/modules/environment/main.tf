@@ -47,17 +47,21 @@ locals {
   # exist yet is simply left out of var.origins.
   ingress = [for r in local.candidate_ingress : r if contains(keys(var.origins), r.origin)]
 
+  # UAT's sign-in record and its Access apps were made by hand on 7 Dec: creating
+  # them again would fail, so there only the tunnel route is managed (import them
+  # before removing this exception). Everywhere else they are created here (identity.tf).
+  owns_identity = var.env != "uat" && contains(keys(var.origins), "identity")
+
   # One proxied CNAME to the tunnel per hostname. For app/admin hosts the
-  # static Worker's route sits on top of it. The identity CNAME and its Access
-  # app (admin console) were made by hand on 7 Dec and are not managed here yet:
-  # creating them again would fail. Import them before removing this exclusion.
-  tunnel_hosts = toset([for r in local.ingress : r.hostname if r.origin != "identity"])
+  # static Worker's route sits on top of it.
+  tunnel_hosts = toset([for r in local.ingress : r.hostname if r.origin != "identity" || local.owns_identity])
 
   # "^/api/" -> "app-uat.ficium.net/api/*": routes with no Worker.
   bypass_routes = { for r in local.ingress : "${r.hostname}${trimprefix(r.path, "^")}*" => r if r.path != null }
 
-  staff_gated  = local.a
-  tester_gated = var.env == "prd" ? {} : local.f
+  staff_gated = local.a
+  # The front ends open to everyone only in production, and only once it is launched.
+  tester_gated = var.env == "prd" && var.launched ? {} : local.f
 }
 
 # ---------------------------------------------------------------- Tunnel ---
@@ -124,7 +128,7 @@ resource "cloudflare_zero_trust_access_policy" "staff" {
   include          = [for e in var.staff_emails : { email = { email = e } }]
 }
 
-# Testers (non-production frontends only) sign in with the email PIN once a week. The site
+# Testers (UAT, and production until it is launched) sign in with the email PIN once a week. The site
 # stays closed to anyone not on the list; never use a Bypass policy for convenience: it opens
 # the whole host to the internet. Admin hosts keep 8h (1h in production).
 locals {

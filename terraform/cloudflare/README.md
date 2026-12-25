@@ -24,7 +24,7 @@ uses a custom domain, which wrangler creates.
 | `app<sfx>` | the SPA | `/api/*` → borrower API |
 | `admin-app<sfx>`, `admin-portal<sfx>` | the SPA | `/api/*` → that site's admin API, `/auth/*` → ficium-auth |
 | `portal<sfx>` | the SPA (custom domain) | — |
-| `auth<sfx>`, `<bank>-api<sfx>` | — | all of it |
+| `identity<sfx>`, `portal-api<sfx>`, `<bank>-api<sfx>` | — | all of it |
 
 Admin hosts are entirely behind Access, `/api` included. Before cutover,
 the Supabase cron that calls the admin `outbox-dispatch` endpoint needs an
@@ -127,3 +127,7 @@ Only after the zone plan applies cleanly and the records match:
 - OWASP rules run on UAT first. Set `owasp_on_prd = true` once UAT has run a
   week without false blocks.
 - The production stack is applied only from a reviewed `main` commit.
+- Production starts closed: `launched = false` in `envs/prd/terraform.tfvars` keeps the borrower app and
+  the bank portal behind Access, as in UAT. Opening it is one line, in its own pull request.
+- Keycloak's address and the Access apps on its admin console are created here for every environment
+  except UAT, where they were made by hand (`modules/environment/identity.tf`).

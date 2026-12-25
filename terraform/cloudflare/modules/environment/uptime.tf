@@ -27,6 +27,8 @@ resource "cloudflare_healthcheck" "api" {
   # Two in a row either way, so a deploy that takes a few seconds wakes nobody.
   consecutive_fails     = 2
   consecutive_successes = 2
+  # What Cloudflare picks when this is left out. Named, or every plan shows a change that is not one.
+  check_regions = ["WNAM"]
   http_config = {
     method         = "GET"
     port           = 443
