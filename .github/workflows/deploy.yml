@@ -14,7 +14,7 @@ on:
         description: Component
         required: true
         type: choice
-        options: [ficium-admin]
+        options: [ficium-admin, ficium, ficium-identity, ficium-portal, ficium-portal-api]
       commit:
         description: Commit on the component's main, all 40 characters
         required: true
@@ -70,6 +70,8 @@ jobs:
           GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_TOKEN }}
           ADMIN_DB_OPERATOR_URL: ${{ secrets.ADMIN_DB_OPERATOR_URL }}
+          APP_DB_OPERATOR_URL: ${{ secrets.APP_DB_OPERATOR_URL }}
+          PORTAL_DB_OPERATOR_URL: ${{ secrets.PORTAL_DB_OPERATOR_URL }}
         run: >
           python3 pipeline/deploy.py --environment uat --component "$COMPONENT" --commit "$COMMIT"
           --files "$FILES" --server "$SERVER"

@@ -13,7 +13,10 @@ import { defineRailway, image, project, service } from "railway/iac";
 
 type Target = "uat" | "production";
 interface Server {
+  /** Asked on the port in the server's PORT variable, which it must listen on. */
   health: string;
+  /** Seconds a new version has to answer it. */
+  healthWithin?: number;
   copies: Record<Target, number>;
 }
 
@@ -29,6 +32,17 @@ const SERVERS: Record<string, Record<string, Server>> = {
   "ficium-admin": {
     "admin-app-api": { health: "/healthz", copies: { uat: 1, production: 2 } },
     "admin-portal-api": { health: "/healthz", copies: { uat: 1, production: 2 } },
+  },
+  ficium: {
+    "ficium-api": { health: "/healthz", copies: { uat: 1, production: 2 } },
+  },
+  "ficium-portal-api": {
+    // Two copies once rate limits are shared (its app/core/ratelimit.py): each now counts on its own.
+    "ficium-portal-api": { health: "/health", copies: { uat: 1, production: 1 } },
+  },
+  "ficium-identity": {
+    // Keycloak runs as one node (KC_CACHE=local) and takes its time to start.
+    "ficium-identity": { health: "/health/ready", healthWithin: 180, copies: { uat: 1, production: 1 } },
   },
 };
 
@@ -61,7 +75,7 @@ export default defineRailway(() =>
       service(name, {
         source: image(build),
         healthcheck: server.health,
-        healthcheckTimeout: 30,
+        healthcheckTimeout: server.healthWithin ?? 30,
         replicas: { [SINGAPORE]: server.copies[target] },
         deploy: {
           registryCredentials: registry,
