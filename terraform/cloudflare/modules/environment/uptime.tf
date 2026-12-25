@@ -5,12 +5,22 @@
 # five minutes, GitHub ran it about every five hours. Needs the Pro plan, which covers ten checks.
 #
 # Only hosts anybody can reach: the front ends stand behind Access, which would answer instead.
+#
+# Two of the three do real work, because a page can answer while nothing behind it does: on
+# 25 December 2026 Keycloak's database stopped, nobody could sign in, and its page said 200.
+#   portal-api  the bank API and its database
+#   sign-in     the portal API gets a token from Keycloak, which needs Keycloak's database
+#   identity    Keycloak from outside, through the tunnel
 locals {
-  watched = {
-    for name, r in { portal-api = "portal_api", identity = "identity" } : name => module.names.apis[r]
-    if contains(keys(var.origins), r)
+  checks = {
+    portal-api = { api = "portal_api", path = "/health/database" }
+    sign-in    = { api = "portal_api", path = "/health/sign-in" }
+    identity   = { api = "identity", path = "/realms/ficium/.well-known/openid-configuration" }
   }
-  health_path = { portal-api = "/health", identity = "/realms/ficium/.well-known/openid-configuration" }
+  watched = {
+    for name, c in local.checks : name => { host = module.names.apis[c.api], path = c.path }
+    if contains(keys(var.origins), c.api)
+  }
 }
 
 resource "cloudflare_healthcheck" "api" {
@@ -18,8 +28,8 @@ resource "cloudflare_healthcheck" "api" {
 
   zone_id     = var.zone_id
   name        = "ficium-${var.env}-${each.key}"
-  description = "${each.value}${local.health_path[each.key]} (terraform)"
-  address     = each.value
+  description = "${each.value.host}${each.value.path} (terraform)"
+  address     = each.value.host
   type        = "HTTPS"
   interval    = 60
   timeout     = 10
@@ -32,7 +42,7 @@ resource "cloudflare_healthcheck" "api" {
   http_config = {
     method         = "GET"
     port           = 443
-    path           = local.health_path[each.key]
+    path           = each.value.path
     expected_codes = ["200"]
   }
 }
