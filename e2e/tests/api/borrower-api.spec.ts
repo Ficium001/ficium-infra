@@ -29,6 +29,18 @@ test.describe("borrower API", () => {
     });
   }
 
+  test("file storage takes the link our API makes as the only proof", async ({ request }) => {
+    const supabase = /"?supabaseUrl"?\s*:\s*"([^"]+)"/.exec(await (await request.get(`${T.borrowerApp}/config.js`)).text())?.[1];
+    // A made-up link, no key and no session, as the app sends files: storage itself judges the link.
+    const r = await request.put(`${supabase}/storage/v1/object/upload/sign/kyc-documents/${nobody}/x.jpg?token=made-up`, {
+      headers: { "Content-Type": "image/jpeg" }, data: Buffer.from("x"),
+    });
+    const body = await r.text();
+    expect(r.status(), body).toBe(400);
+    expect(body).not.toMatch(/api ?key/i);
+    expect(body).toMatch(/jwt|token|signature/i);
+  });
+
   test("a forged session is refused by the database", async ({ request }) => {
     const r = await request.get(`${v1}/profile`, { headers: { Authorization: `Bearer ${forged}` } });
     expect(r.status()).toBe(401);
