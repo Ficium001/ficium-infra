@@ -41,6 +41,17 @@ test.describe("borrower API", () => {
     expect(body).toMatch(/jwt|token|signature/i);
   });
 
+  test("the database answers our API only", async ({ request }) => {
+    const config = await (await request.get(`${T.borrowerApp}/config.js`)).text();
+    const value = (name: string) => new RegExp(`"?${name}"?\\s*:\\s*"([^"]+)"`).exec(config)?.[1] ?? "";
+    // The app's public key, as any visitor can read it. It used to be enough to read public tables.
+    for (const path of ["/app_release_policy", "/market_data", "/requests"]) {
+      const r = await request.get(`${value("supabaseUrl")}/rest/v1${path}`, { headers: { apikey: value("supabasePublishableKey") } });
+      expect(r.status(), path).toBe(403);
+      expect(await r.json()).toMatchObject({ code: "PT403" });
+    }
+  });
+
   test("a forged session is refused by the database", async ({ request }) => {
     const r = await request.get(`${v1}/profile`, { headers: { Authorization: `Bearer ${forged}` } });
     expect(r.status()).toBe(401);
