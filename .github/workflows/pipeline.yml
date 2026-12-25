@@ -2,10 +2,10 @@ name: Pipeline tests
 
 on:
   pull_request:
-    paths: ['pipeline/**', '.github/workflows/pipeline.yml']
+    paths: ['pipeline/**', 'releases/**', '.github/workflows/pipeline.yml']
   push:
     branches: [main]
-    paths: ['pipeline/**', '.github/workflows/pipeline.yml']
+    paths: ['pipeline/**', 'releases/**', '.github/workflows/pipeline.yml']
 
 permissions:
   contents: read

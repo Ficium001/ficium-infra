@@ -1,0 +1,38 @@
+name: Prepare a production release
+
+# By hand. Opens a pull request that points releases/production.json at the newest build of each component that
+# passed UAT. Nothing reaches production until it is merged and approved (release.yml).
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency: { group: prepare-release, cancel-in-progress: true }
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: write, pull-requests: write, actions: read }
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: python3 pipeline/release.py prepare
+      - name: Open the pull request
+        run: |
+          if git diff --quiet; then echo "::notice::production already points at everything that passed UAT"; exit 0; fi
+          {
+            echo "Merging this, then approving the run, puts these builds on production, in this order. Reverting it goes back; databases do not."
+            echo
+            git show HEAD:releases/production.json > "$RUNNER_TEMP/before.json"
+            jq -r --slurpfile before "$RUNNER_TEMP/before.json" 'to_entries[] | . as $e | ($before[0][$e.key].commit // "") as $old
+              | select($before[0][$e.key] != $e.value)
+              | if $old == "" then "- **\($e.key)**: first release, \($e.value.commit[0:7])"
+                else "- **\($e.key)**: https://github.com/Ficium001/\($e.key)/compare/\($old[0:12])...\($e.value.commit[0:12])" end' releases/production.json
+          } > "$RUNNER_TEMP/body.md"
+          branch="release/$(date -u +%Y%m%d-%H%M)"
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"; git commit -qam "Release to production"; git push -q origin "$branch"
+          gh pr create --base main --head "$branch" --title "Release to production, $(date -u +'%-d %B %Y')" --body-file "$RUNNER_TEMP/body.md"

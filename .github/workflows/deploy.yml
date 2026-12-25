@@ -39,42 +39,23 @@ jobs:
     timeout-minutes: 45
     environment: uat
     permissions: { contents: read }
-    env:
-      RAILWAY_CLI: 5.91.2
-      RAILWAY_CLI_SHA256: eac856867cad046f08f02bf6e5ae009cd483fd0fd36a68033d0ec05de97403d9
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 24 }
-      - name: Tools, pinned by package-lock.json and by checksum
-        run: |
-          npm ci --prefix pipeline --ignore-scripts --no-audit --no-fund
-          mkdir "$RUNNER_TEMP/bin"
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/railway.tgz" \
-            "https://github.com/railwayapp/cli/releases/download/v$RAILWAY_CLI/railway-v$RAILWAY_CLI-x86_64-unknown-linux-musl.tar.gz"
-          echo "$RAILWAY_CLI_SHA256  $RUNNER_TEMP/railway.tgz" | sha256sum --check
-          tar xzf "$RUNNER_TEMP/railway.tgz" -C "$RUNNER_TEMP/bin" railway
-          printf '%s\n' "$RUNNER_TEMP/bin" "$PWD/pipeline/node_modules/.bin" >> "$GITHUB_PATH"
-      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-      - name: Sign in to the build registry
-        env: { GHCR_READ_TOKEN: "${{ secrets.GHCR_READ_TOKEN }}" }
-        run: echo "$GHCR_READ_TOKEN" | docker login ghcr.io --username Ficium001 --password-stdin
-      - name: Deploy
+      - uses: ./.github/actions/deploy
         env:
-          COMPONENT: ${{ inputs.component }}
-          COMMIT: ${{ inputs.commit }}
-          FILES: ${{ inputs.files }}
-          SERVER: ${{ inputs.server }}
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
           GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_TOKEN }}
           ADMIN_DB_OPERATOR_URL: ${{ secrets.ADMIN_DB_OPERATOR_URL }}
           APP_DB_OPERATOR_URL: ${{ secrets.APP_DB_OPERATOR_URL }}
           PORTAL_DB_OPERATOR_URL: ${{ secrets.PORTAL_DB_OPERATOR_URL }}
-        run: >
-          python3 pipeline/deploy.py --environment uat --component "$COMPONENT" --commit "$COMMIT"
-          --files "$FILES" --server "$SERVER"
+        with:
+          environment: uat
+          component: ${{ inputs.component }}
+          commit: ${{ inputs.commit }}
+          files: ${{ inputs.files }}
+          server: ${{ inputs.server }}
 
   verify:
     name: Check UAT
@@ -82,3 +63,21 @@ jobs:
     permissions: { contents: read }
     uses: ./.github/workflows/e2e.yml
     secrets: inherit
+
+  passed:
+    name: Passed UAT
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Write down which build passed, for the next release
+        env:
+          COMPONENT: ${{ inputs.component }}
+          COMMIT: ${{ inputs.commit }}
+          FILES: ${{ inputs.files }}
+          SERVER: ${{ inputs.server }}
+        run: >
+          jq -n '{component: env.COMPONENT, commit: env.COMMIT, files: env.FILES, server: env.SERVER}' > build.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with: { name: build, path: build.json, retention-days: 90 }

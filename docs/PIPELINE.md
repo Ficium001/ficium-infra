@@ -53,6 +53,25 @@ commit and the two digests from its *Build and sign* log.
 Databases do not go back. So a migration must always work with the version before it: add first, use it, remove
 in a later release.
 
+## Production
+
+[`releases/production.json`](../releases/production.json) says what production runs: per component, a commit and its
+builds. Only a pull request changes it.
+
+1. Actions → *Prepare a production release* → Run workflow. It opens a pull request with the newest build of each
+   component that passed UAT, and a link to what changed in each.
+2. Merge it. `release.yml` checks again that UAT passed every build.
+3. Approve the run. The components that changed are deployed one after the other (sign-in, bank API, borrower app,
+   bank portal, admin) with `pipeline/deploy.py`, from the very builds UAT ran. The first failure stops the rest;
+   *Re-run failed jobs* carries on.
+
+To go back, revert the pull request and approve. Nothing can start a release except that file changing on `main`.
+
+**Before the first release:** production's Railway project in `railway.ts`, its keys in the GitHub environment
+`production` (below) with *Required reviewers* on, `deploy/production.env` in `ficium` and `ficium-portal`, the Worker
+secrets of its sites, `main` protected, and Settings → Actions → General → *Allow GitHub Actions to create pull
+requests*. Checking production from the outside after a release is not built yet.
+
 ## The recipe: `deploy/pipeline.json`
 
 Each app repository says what it builds and deploys. The recipe travels inside the build, so production

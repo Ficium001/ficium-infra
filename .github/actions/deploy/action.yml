@@ -1,0 +1,41 @@
+name: Deploy one component
+description: The one way a build reaches an environment (pipeline/deploy.py). The caller's environment holds the keys.
+inputs:
+  environment: { description: uat or production, required: true }
+  component: { description: Component, required: true }
+  commit: { description: Commit on its main, required: true }
+  files: { description: Its files by digest, required: true }
+  server: { description: Its server by digest; empty if it has none, required: false, default: "" }
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with: { node-version: 24 }
+    - name: Tools, pinned by package-lock.json and by checksum
+      shell: bash
+      env:
+        RAILWAY_CLI: 5.91.2
+        RAILWAY_CLI_SHA256: eac856867cad046f08f02bf6e5ae009cd483fd0fd36a68033d0ec05de97403d9
+      run: |
+        npm ci --prefix pipeline --ignore-scripts --no-audit --no-fund
+        mkdir -p "$RUNNER_TEMP/bin"
+        curl -fsSL --retry 3 -o "$RUNNER_TEMP/railway.tgz" \
+          "https://github.com/railwayapp/cli/releases/download/v$RAILWAY_CLI/railway-v$RAILWAY_CLI-x86_64-unknown-linux-musl.tar.gz"
+        echo "$RAILWAY_CLI_SHA256  $RUNNER_TEMP/railway.tgz" | sha256sum --check
+        tar xzf "$RUNNER_TEMP/railway.tgz" -C "$RUNNER_TEMP/bin" railway
+        printf '%s\n' "$RUNNER_TEMP/bin" "$PWD/pipeline/node_modules/.bin" >> "$GITHUB_PATH"
+    - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+    - name: Sign in to the build registry
+      shell: bash
+      run: echo "${GHCR_READ_TOKEN:?not set, docs/PIPELINE.md Keys}" | docker login ghcr.io --username Ficium001 --password-stdin
+    - name: Deploy
+      shell: bash
+      env:
+        ENVIRONMENT: ${{ inputs.environment }}
+        COMPONENT: ${{ inputs.component }}
+        COMMIT: ${{ inputs.commit }}
+        FILES: ${{ inputs.files }}
+        SERVER: ${{ inputs.server }}
+      run: >
+        python3 pipeline/deploy.py --environment "$ENVIRONMENT" --component "$COMPONENT" --commit "$COMMIT"
+        --files "$FILES" --server "$SERVER"

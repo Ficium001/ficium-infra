@@ -24,7 +24,7 @@
 | Keys | Only in this repository's GitHub environments, one per environment. An app repository holds one token, which can start this repository's workflows but not change them or read a key. |
 | Servers | Their settings are code (`pipeline/railway/railway.ts`), applied with each deployment. Variables stay with Doppler. |
 | UAT | Every merge to an app repository's `main`. |
-| Production | A release: a pull request here that points `releases/production.json` at builds UAT has passed. Merging it deploys those digests with production's own keys; reverting it goes back. Built next, and rehearsed against UAT before it touches production. |
+| Production | A release: a pull request here that points `releases/production.json` at builds UAT has passed. Merging it deploys those digests with production's own keys; reverting it goes back. How: [PIPELINE.md](../PIPELINE.md), Production. |
 
 `ficium-admin` goes first: it has every kind of part (two databases, two servers, two sites) and only staff use it.
 The others follow one at a time. Production comes when all of them run on UAT this way.
