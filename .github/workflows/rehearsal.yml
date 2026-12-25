@@ -1,0 +1,92 @@
+name: Pipeline rehearsal (throwaway)
+on:
+  push:
+    branches: [tmp/pipeline-rehearsal]
+permissions: {}
+jobs:
+  rehearse:
+    name: ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions: { contents: read, id-token: write }
+    strategy:
+      fail-fast: false
+      matrix: { app: [ficium, ficium-portal, ficium-portal-api, ficium-identity] }
+    services:
+      registry: { image: "registry:2", ports: ["5000:5000"] }
+      db:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: ci-only }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env: { APP: "${{ matrix.app }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { path: infra, persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { repository: "Ficium001/${{ matrix.app }}", ref: feat/pipeline, path: app, persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with: { node-version: 24 }
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+      - run: npm ci --prefix infra/pipeline --ignore-scripts --no-audit --no-fund
+      - name: The real build steps, from build.yml
+        working-directory: app
+        run: |
+          step() { yq ".jobs.build.steps[] | select(.name == \"$1\") | .run" ../infra/.github/workflows/build.yml; }
+          step Build > "$RUNNER_TEMP/build.sh"
+          step Push | sed -e 's#ghcr.io/ficium001/#localhost:5000/ficium001/#' -e '/docker login/d' > "$RUNNER_TEMP/push.sh"
+          bash -euo pipefail "$RUNNER_TEMP/build.sh"
+          sha=$(git rev-parse HEAD)
+          GITHUB_REPOSITORY=Ficium001/$APP GITHUB_SHA=$sha GITHUB_OUTPUT="$RUNNER_TEMP/out" bash -euo pipefail "$RUNNER_TEMP/push.sh"
+          { echo "COMMIT=$sha"; sed -e 's/^files=/FILES=/' -e 's/^server=/SERVER=/' "$RUNNER_TEMP/out"; } >> "$GITHUB_ENV"
+      - run: cosign sign --yes "$FILES" ${SERVER:+"$SERVER"}
+      - name: The server answers its health check
+        if: matrix.app != 'ficium-portal'
+        run: |
+          case $APP in
+            ficium) set -- 8080 /healthz -e PORT=8080 ;;
+            ficium-portal-api) set -- 8000 /health -e DATABASE_URL=postgresql://postgres:ci-only@localhost:5432/postgres ;;
+            ficium-identity) set -- 8080 /health/ready -e KC_DB_URL=jdbc:postgresql://localhost:5432/postgres -e KC_DB_USERNAME=postgres -e KC_DB_PASSWORD=ci-only -e KC_HOSTNAME=http://localhost:8080 -e KC_HTTP_ENABLED=true -e KC_PROXY_HEADERS=xforwarded -e KC_BOOTSTRAP_ADMIN_USERNAME=ci -e KC_BOOTSTRAP_ADMIN_PASSWORD=ci-only-throwaway ;;
+          esac
+          port=$1 path=$2; shift 2
+          docker run -d --name server --network host "$@" "$SERVER"
+          for i in $(seq 90); do curl -fsS "http://127.0.0.1:$port$path" && echo " healthy after ${i}s" && exit 0; sleep 1; done
+          docker logs server 2>&1 | tail -30; exit 1
+      - name: deploy.py
+        env:
+          PORTAL_DB_OPERATOR_URL: postgresql://postgres:ci-only@localhost:5432/portal
+          APP_DB_OPERATOR_URL: postgresql://postgres:ci-only@localhost:5432/appdb
+          RAILWAY_TOKEN: stand-in
+          GHCR_READ_TOKEN: stand-in
+          CLOUDFLARE_API_TOKEN: stand-in
+        run: |
+          pg=postgresql://postgres:ci-only@localhost:5432
+          if [ "$APP" = ficium-portal-api ]; then
+            psql $pg/postgres -c 'create database portal'
+            (cd app && python3 -m venv /tmp/v && /tmp/v/bin/pip install -q psycopg2-binary && PORTAL_DB_DSN=$pg/portal /tmp/v/bin/python scripts/migrate.py --apply --fresh --upto 129_test_requests.sql | tail -2)
+          fi
+          if [ "$APP" = ficium ]; then
+            psql $pg/postgres -c 'create database appdb'
+            psql $pg/appdb -q -c "create schema admin; create table admin.schema_migration(version text primary key, applied_at timestamptz default now())"
+            (cd app/supabase/migrations && for f in 2*.sql; do v=${f%.sql}; [[ $v < 20261116120000 ]] || psql $pg/appdb -q -c "insert into admin.schema_migration values('$v')"; done)
+          fi
+          mkdir "$RUNNER_TEMP/stand"; cp infra/pipeline/tests/stand_ins/railway "$RUNNER_TEMP/stand/"
+          printf '#!/bin/bash\nexec "%s" "$@" --dry-run\n' "$PWD/infra/pipeline/node_modules/.bin/wrangler" > "$RUNNER_TEMP/stand/wrangler"; chmod +x "$RUNNER_TEMP/stand/wrangler"
+          export PATH="$RUNNER_TEMP/stand:$PATH"
+          jq '[.services[]?] as $s | {source: ($s|map({(.):null})|add // {}), unhealthy: [], pending: [], delay: 1,
+              deployments: ($s|map({(.):[{id:"d0",createdAt:"2025-01-01T00:00:00Z",status:"SUCCESS",meta:{repo:"x"}}]})|add // {})}' app/deploy/pipeline.json > "$HOME/state.json"
+          cat > /tmp/go.py <<'PY'
+          import os, sys
+          sys.path.insert(0, "infra/pipeline")
+          import deploy
+          deploy.REGISTRY, deploy.SETTLE, deploy.PAUSE = "localhost:5000/ficium001", 5, 1
+          app, commit, ref = os.environ["APP"], os.environ["COMMIT"], "refs/heads/tmp/pipeline-rehearsal"
+          args = ["--environment", "uat", "--component", app, "--commit", commit, "--files", os.environ["FILES"], "--server", os.environ.get("SERVER", "")]
+          assert deploy.main(args) == 1, "a foreign signature must be refused"
+          swap = {f"Ficium001/{app}": "Ficium001/ficium-infra", "refs/heads/main": ref, commit: os.environ["GITHUB_SHA"],
+                  deploy.BUILDER: f"https://github.com/Ficium001/ficium-infra/.github/workflows/rehearsal.yml@{ref}"}
+          real = deploy.read
+          deploy.read = lambda a, **k: real([swap.get(x, x) for x in a] if a[0] == "cosign" else a, **k)
+          sys.exit(deploy.main(args))
+          PY
+          python3 /tmp/go.py
