@@ -183,6 +183,7 @@ A different password per database.
 | `GHCR_READ_TOKEN` | S | GitHub classic token, `read:packages` only (the registry takes no other kind). Railway stores a copy to download our builds; the pipeline renews it with every deployment. |
 | `CLOUDFLARE_WORKERS_TOKEN` | S | Publishes Workers and nothing else. |
 | `ADMIN_DB_OPERATOR_URL` | S | Neon `neondb_owner`, direct connection: migrates both admin databases. Highest blast radius in this project. |
+| `APP_DB_OPERATOR_URL`, `PORTAL_DB_OPERATOR_URL` | S | Supabase `postgres`, session connection: migrate the App DB and the Portal DB. As powerful as the one above. |
 
 `PIPELINE_TOKEN` (S, in `ficium-deploy`): GitHub fine-grained token, `ficium-infra` only, Actions read and write. Starts
 any workflow there; cannot change one or read a key.

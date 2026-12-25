@@ -3,8 +3,18 @@
 A merge to an app repository's `main` puts that commit on UAT, by itself, once its checks have passed.
 Production will get the same build, never a new one ([ADR 0011](adr/0011-delivery-pipeline.md)).
 
-On the pipeline so far: `ficium-admin` (both admin databases, both APIs, both sites). The other
-repositories follow once it has proven itself there.
+Ready for all five app repositories. Each joins when its own pull request (`deploy/pipeline.json`,
+`deliver.yml`) is merged: `ficium-admin` first, and the others once it has proven itself.
+
+| Repository | What a merge brings to UAT | Before it joins |
+|---|---|---|
+| `ficium-admin` | both admin databases, both APIs, both sites | `ADMIN_DB_OPERATOR_URL` |
+| `ficium-portal` | the bank portal | nothing |
+| `ficium` | App DB, borrower API, borrower app | `APP_DB_OPERATOR_URL` |
+| `ficium-portal-api` | Portal DB, bank API | `PORTAL_DB_OPERATOR_URL`; `PORT` = `8000` in Doppler `ficium-portal-api` / `uat` |
+| `ficium-identity` | Keycloak | nothing. A Keycloak upgrade changes its own database at start, so there is no going back past one. |
+
+From then on nobody applies a migration by hand: a runner stops when a database holds one that `main` does not have.
 
 ## What happens after a merge
 
@@ -82,6 +92,8 @@ Set-up (KJ, once per environment):
    | `GHCR_READ_TOKEN` | GitHub → your Settings → Developer settings → Tokens (classic), scope `read:packages` alone | Download our builds. Railway needs it too; it accepts no other kind of token. |
    | `CLOUDFLARE_WORKERS_TOKEN` | The value already in `ficium-deploy` / `uat` | Publish Workers |
    | `ADMIN_DB_OPERATOR_URL` | Neon → `Ficium_admin` → Connect: role `neondb_owner`, connection pooling off | Migrate the admin databases |
+   | `APP_DB_OPERATOR_URL` | Supabase → app project → Connect → *Session pooler* (port 5432, not 6543), user `postgres` | Migrate the App DB |
+   | `PORTAL_DB_OPERATOR_URL` | Supabase → portal project → Connect → *Session pooler*, user `postgres` | Migrate the Portal DB |
 
 3. **Sync** it: Integrations → GitHub → `ficium-infra`, target *Environment* `uat`.
 4. **Doppler `ficium-deploy` / `uat`** (already synced to the app repositories): add `PIPELINE_TOKEN`. GitHub → your

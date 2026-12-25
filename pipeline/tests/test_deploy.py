@@ -219,6 +219,17 @@ class RailwaySettings(unittest.TestCase):
             self.assertEqual(server["deploy"]["healthcheckPath"], "/healthz")
             self.assertEqual(server["deploy"]["registryCredentials"], {"username": "u", "password": "gh"})
 
+    def test_every_component_with_a_server_can_be_deployed(self):
+        health = {}
+        for component in ("ficium-admin", "ficium", "ficium-portal-api", "ficium-identity"):
+            done = self.evaluate(TARGET="uat", COMPONENT=component)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            for server in json.loads(done.stdout)["project"]["resources"]:
+                health[server["name"]] = (server["deploy"]["healthcheckPath"], server["deploy"]["healthcheckTimeout"])
+        self.assertEqual(health, {
+            "admin-app-api": ("/healthz", 30), "admin-portal-api": ("/healthz", 30), "ficium-api": ("/healthz", 30),
+            "ficium-portal-api": ("/health", 30), "ficium-identity": ("/health/ready", 180)})
+
     def test_production_is_refused_until_it_has_a_project(self):
         done = self.evaluate(TARGET="production", COMPONENT="ficium-admin")
         self.assertNotEqual(done.returncode, 0)
