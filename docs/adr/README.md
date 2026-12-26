@@ -15,5 +15,6 @@ by a new record that supersedes the old one, never by editing it.
 | [0008](0008-keycloak-identity.md) | Keycloak replaces ficium-auth (realm per audience, Organization per bank; realms part superseded by 0009) | Accepted | 2026-12-05 |
 | [0009](0009-realm-per-bank.md) | One Keycloak realm per bank; banks set their own sign-in security | Accepted | 2026-12-14 |
 | [0011](0011-delivery-pipeline.md) | One delivery pipeline: every merge to UAT, the same build to production (replaces the release tag of 0007) | Proposed | 2026-12-24 |
+| [0012](0012-requests-to-each-bank-copy.md) | Requests go straight to each bank's own copy; the borrower API is the hub (no separate service as in 0004) | Proposed | 2026-12-26 |
 
 Context for all of them: [Target architecture](../architecture/TARGET_ARCHITECTURE.md).

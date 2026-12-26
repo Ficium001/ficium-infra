@@ -95,6 +95,8 @@ Legend: **S** secret · **C** config (not secret, still lives in Doppler) · **P
 | `INTEGRATION_B2I_SIGNING_KEY` | S | HMAC; same value as portal-api `INTEGRATION_B2I_VERIFY_KEYS`. |
 | `INTEGRATION_ACCEPT_SIGNING_KEY` | S | HMAC; same value as portal-api `INTEGRATION_ACCEPTANCE_VERIFY_KEYS`. |
 | `INTEGRATION_I2B_VERIFY_KEYS` | S | Holds portal-api's `INTEGRATION_I2B_SIGNING_KEY`. List: rotation-ready. |
+| `BANK_KEY_ROOT` | S | Only with `BANKS_OWN_API`. Root of the keys of banks with their own copy (ADR 0012): 32+ random characters. List: new one first, old one after it while the copies change over. A copy never holds it, only the values derived for it. |
+| `BANKS_OWN_API`, `BANK_API_URL` | C | Which banks have their own copy, and where: `https://{bank}-api-uat.ficium.net`. Same values in `ficium-admin/<env>_portal` and `ficium-portal`. |
 | `ADMIN_SYNC_VERIFY_KEYS` | S | Admin → app channel. List. |
 | `SUPABASE_URL`, `PORTAL_API_URL`, `INTEGRATION_PEER_URL`, `INTEGRATION_ACCEPT_URL`, `INTEGRATION_DOCUMENTS_URL`, `INTEGRATION_ACCEPTANCE_ENABLED`, `INTEGRATION_DOCUMENTS_ENABLED` | C | |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_PORTAL_API_URL`, `VITE_PORTAL_URL` | P | |
@@ -128,6 +130,7 @@ may ever be added here (it's a browser-only app).
 | `INTEGRATION_I2B_SIGNING_KEY` | S | HMAC; same value as app `INTEGRATION_I2B_VERIFY_KEYS`. |
 | `KEYCLOAK_PROVISIONER_SECRET` | S | Client secret of the Keycloak service account that creates and resets bank users (manage-users, view-events). Rotate in Keycloak, then here. |
 | `INTEGRATION_B2I_VERIFY_KEYS`, `INTEGRATION_ACCEPTANCE_VERIFY_KEYS`, `ADMIN_COMMAND_VERIFY_KEYS` | S | Lists: rotation-ready. |
+| The same four in the config of a bank's own copy (`<env>_<bank>`) | S | Derived, not random: `HMAC-SHA256(root, "b2i:<bank>")` and so on, uses `b2i`, `i2b`, `accept` with the root of `ficium-app`, `admin` with the root of `ficium-admin/<env>_portal` (ADR 0012). With `CELL_BANK=<bank>` and `INTEGRATION_PEER_URL=…/api/internal?op=events&bank=<bank>`. |
 | `KEYCLOAK_ISSUER`, `KEYCLOAK_AUDIENCE`, `KEYCLOAK_STAFF_ISSUER`, `KEYCLOAK_INTERNAL_URL`, `ALLOWED_ORIGINS`, `ALLOWED_ORIGIN_REGEX`, `PLATFORM_INSTITUTION_ID`, `INTEGRATION_PEER_URL`, `INTEGRATION_PUBLIC_BASE_URL`, `CLIENT_APP_URL`, `ESIGN_EMAIL_FROM`, flags/intervals/pool sizes | C | |
 
 ### `ficium-auth` (retired 11 Dec 2026)

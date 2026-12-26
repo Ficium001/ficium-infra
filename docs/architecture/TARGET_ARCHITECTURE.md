@@ -115,6 +115,8 @@ encryption key. Same image for every bank; the cell knows only its own
 
 ### Shared marketplace hub
 
+_Since 26 December 2026 the borrower API is the hub; there is no separate service ([0012](../adr/0012-requests-to-each-bank-copy.md))._
+
 The only data shared between banks is the anonymised Phase 1 request every
 bank may bid on. The hub holds it, receives request events from the Borrower
 API, and delivers to each cell only that cell's own events (its bids, its
