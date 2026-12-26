@@ -8,6 +8,6 @@
   },
   "dependencies": {
     "railway": "3.26.0",
-    "wrangler": "4.169.1"
+    "wrangler": "4.177.0"
   }
 }
