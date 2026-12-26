@@ -29,6 +29,7 @@ jobs:
       - name: TruffleHog secret scan
         uses: trufflesecurity/trufflehog@31ce31ee1abbcc7dc8eee5764c17121c3044c8b2 # v3.99.7
         with:
+          version: 3.101.0 # the scanner itself: without this the action runs whatever is newest
           extra_args: --only-verified
 
   validate:
