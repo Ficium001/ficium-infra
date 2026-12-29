@@ -1,10 +1,10 @@
-name: Database backup (nightly, encrypted, off-site)
+name: Backup (nightly, encrypted, off-site)
 
 # Every database -> pg_dump | age (public keys only) -> private R2 bucket, kept 35 days.
 # scripts/db-backup.sh does the work; docs/BACKUPS.md has the set-up and the restore steps.
-# Every value comes from Doppler (synced to the GitHub environment). Off until
-# BACKUPS_ENABLED is "true"; then a missing secret fails the run
-# (a database that silently stops being backed up is worse than a red build).
+# Uploaded files (KYC, client and bank documents) -> scripts/files-backup.sh, same bucket and keys.
+# Every value comes from Doppler (synced to the GitHub environment). BACKUPS_ENABLED not "true",
+# or a missing secret, fails the run: something that silently is not backed up is worse than red.
 
 on:
   schedule:
@@ -20,20 +20,18 @@ concurrency:
 
 jobs:
   gate:
-    # Doppler syncs secrets only, so the switch is a secret too. Outputs "yes"/"no",
-    # never the secret itself (GitHub drops an output that equals a secret).
+    # Off means red, never green: a skipped job looks like a finished one.
+    # Doppler syncs secrets only, so the switch is a secret too.
+    name: Switched on?
     runs-on: ubuntu-latest
     environment: backups
-    outputs:
-      enabled: ${{ steps.g.outputs.enabled }}
     steps:
-      - id: g
-        env: { ENABLED: "${{ secrets.BACKUPS_ENABLED }}" }
-        run: if [ "$ENABLED" = true ]; then echo enabled=yes; else echo enabled=no; fi >> "$GITHUB_OUTPUT"
+      - env: { ENABLED: "${{ secrets.BACKUPS_ENABLED }}" }
+        run: |
+          [ "$ENABLED" = true ] || { echo "::error::NO BACKUP WAS TAKEN. BACKUPS_ENABLED is not true (docs/BACKUPS.md, Set-up)."; exit 1; }
 
   backup:
     needs: gate
-    if: needs.gate.outputs.enabled == 'yes'
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -69,3 +67,39 @@ jobs:
             [ -n "${!v}" ] || { echo "::error::$NAME: $v is not set (docs/BACKUPS.md)"; exit 1; }
           done
           scripts/db-backup.sh
+
+  files:
+    needs: gate
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: backups
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: app-files, ref: wixfhjlsjkiwfvqewvmt, region: ap-south-1, secret: BACKUP_FILES_APP, buckets: "kyc-documents documents" }
+          - { name: portal-files, ref: egwobcajdlragubtkpqp, region: ap-southeast-1, secret: BACKUP_FILES_PORTAL, buckets: "institution-docs" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: age
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq age >/dev/null
+      - name: Copy, encrypt, upload
+        env:
+          NAME: ${{ matrix.name }}
+          SRC_BUCKETS: ${{ matrix.buckets }}
+          SRC_ENDPOINT: https://${{ matrix.ref }}.storage.supabase.co/storage/v1/s3
+          SRC_REGION: ${{ matrix.region }}
+          SRC_ACCESS_KEY_ID: ${{ secrets[format('{0}_ACCESS_KEY_ID', matrix.secret)] }}
+          SRC_SECRET_ACCESS_KEY: ${{ secrets[format('{0}_SECRET_ACCESS_KEY', matrix.secret)] }}
+          AGE_RECIPIENTS: ${{ secrets.BACKUP_AGE_RECIPIENTS }}
+          R2_ENDPOINT: ${{ secrets.R2_BACKUP_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BACKUP_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          for v in SRC_ACCESS_KEY_ID SRC_SECRET_ACCESS_KEY AGE_RECIPIENTS R2_ENDPOINT R2_BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+            [ -n "${!v}" ] || { echo "::error::$NAME: $v is not set (docs/BACKUPS.md)"; exit 1; }
+          done
+          scripts/files-backup.sh
