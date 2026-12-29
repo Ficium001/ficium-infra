@@ -1,9 +1,11 @@
-# Database backups
+# Backups
 
-Every night at 02:17 Mauritius time, each database is dumped, encrypted and stored off-site.
+Every night at 02:17 Mauritius time, each database and every uploaded file is copied, encrypted
+and stored off-site.
 On the 2nd of each month, the newest backup of each database is restored into a throwaway
-Postgres and checked. Both are GitHub Actions in this repo; both are off until `BACKUPS_ENABLED`
-is `true`.
+Postgres and checked, and every backed-up file is checked against its checksum. Both are GitHub
+Actions in this repo. Until `BACKUPS_ENABLED` is `true` both **fail**, on purpose: no backup must
+never look like a good one.
 
 | Database | Where | Restore check (tables present, not empty) |
 | --- | --- | --- |
@@ -12,14 +14,24 @@ is `true`.
 | app-admin, portal-admin | Neon `summer-heart-62588363` | `meta.schema_migration`, `iam.admin_user` |
 | keycloak | Neon `little-band-65915797` | `realm`, `user_entity` |
 
+| Files | Where | Restore check |
+| --- | --- | --- |
+| app-files | Supabase `wixfhjlsjkiwfvqewvmt`, buckets `kyc-documents`, `documents` | every file matches its checksum |
+| portal-files | Supabase `egwobcajdlragubtkpqp`, bucket `institution-docs` | every file matches its checksum |
+
+A new storage bucket is not picked up by itself: add it to `buckets` in `db-backup.yml`.
+Each night is a full copy, held in the runner's memory while it is encrypted. The job fails if a
+bucket no longer fits (about 7 GB); switch to incremental copies before then.
+
 ## How it is protected
 
-- `pg_dump | age | R2`: plaintext never touches a disk; the bucket only ever holds encrypted
+- `pg_dump | age | R2` (files: memory, then `age`, then R2): plaintext never touches a disk; the bucket only ever holds encrypted
   bytes, plus a SHA-256 of them.
 - Encrypted to two age public keys: an **offline key** only KJ holds (the real restore key) and
   a **restore-test key** kept only in the GitHub environment `restore-test`.
 - The bucket (`ficium-backups-<env>`, Terraform) is private, in a different region from the
-  databases, and deletes objects after 35 days.
+  databases, and deletes objects after 35 days. So a client's erased documents remain in encrypted
+  backups for up to 35 days: the retention and erasure policy must say so.
 - Separate R2 tokens: the nightly job can write, the restore test can only read.
 - Trade-off, stated plainly: someone holding both the `restore-test` environment's secrets and
   its R2 read token could read backups. Keep that environment limited to KJ; rotate its key if
@@ -53,6 +65,10 @@ rule 1). Two Doppler projects, because the two jobs must not see each other's se
      `BACKUP_URL_KEYCLOAK`: one connection string per database, with an owner login so the dump
      sees past row-level security. Supabase: the **session pooler** string (port 5432; GitHub
      runners have no IPv6). Neon: the direct (non-pooled) string.
+   - `BACKUP_FILES_APP_ACCESS_KEY_ID`, `BACKUP_FILES_APP_SECRET_ACCESS_KEY` and
+     `BACKUP_FILES_PORTAL_ACCESS_KEY_ID`, `BACKUP_FILES_PORTAL_SECRET_ACCESS_KEY`: Supabase →
+     each project → Storage → S3 → enable the S3 protocol, then New access key. These keys can
+     read and write every bucket in the project and skip row-level security, so they live here only.
 5. **Doppler `ficium-backups-restore` / `uat`**:
    - `BACKUPS_ENABLED` = `false` for now
    - `R2_BACKUP_BUCKET`, `R2_BACKUP_ENDPOINT` (same as above)
@@ -61,14 +77,20 @@ rule 1). Two Doppler projects, because the two jobs must not see each other's se
 6. **Syncs**: in each project, Integrations → GitHub → repository `ficium-infra`, sync target
    *Environment*, `backups` and `restore-test` respectively. Then delete both key files from
    the laptop's working folder (the offline one is in the password manager).
-7. **Turn on**: `BACKUPS_ENABLED` = `true` in both configs. Actions → *Database backup* → Run
-   workflow; once green, *Database restore test* → Run workflow.
+7. **Turn on**: `BACKUPS_ENABLED` = `true` in both configs. Actions → *Backup* → Run
+   workflow; once green, *Restore test* → Run workflow.
 
 ## Restoring for real
 
 ```bash
 aws s3 cp --endpoint-url "$R2_ENDPOINT" s3://ficium-backups-uat/portal/2026/12/11/portal-<ts>.dump.age .
 age -d -i ficium-backup-offline.key portal-<ts>.dump.age | pg_restore --dbname "$TARGET_URL" --no-owner
+```
+
+Files: decrypt the same way and unpack; `files/<bucket>/<path>` goes back to the same bucket and path.
+
+```bash
+age -d -i ficium-backup-offline.key app-files-<ts>.tar.age | tar -xf - && sha256sum -c MANIFEST.sha256
 ```
 
 Restore into a new database first, check it, then switch. Never restore over a live database.

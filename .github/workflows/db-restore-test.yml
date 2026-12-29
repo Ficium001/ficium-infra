@@ -1,4 +1,4 @@
-name: Database restore test (monthly)
+name: Restore test (monthly)
 
 # Restores the newest backup of every database into a throwaway Postgres 17 and checks it:
 # checksum, age (at most 30 h old), key tables present and not empty, no unexpected errors.
@@ -15,20 +15,18 @@ permissions:
 
 jobs:
   gate:
-    # Doppler syncs secrets only, so the switch is a secret too. Outputs "yes"/"no",
-    # never the secret itself (GitHub drops an output that equals a secret).
+    # Off means red, never green: a skipped job looks like a finished one.
+    # Doppler syncs secrets only, so the switch is a secret too.
+    name: Switched on?
     runs-on: ubuntu-latest
     environment: restore-test
-    outputs:
-      enabled: ${{ steps.g.outputs.enabled }}
     steps:
-      - id: g
-        env: { ENABLED: "${{ secrets.BACKUPS_ENABLED }}" }
-        run: if [ "$ENABLED" = true ]; then echo enabled=yes; else echo enabled=no; fi >> "$GITHUB_OUTPUT"
+      - env: { ENABLED: "${{ secrets.BACKUPS_ENABLED }}" }
+        run: |
+          [ "$ENABLED" = true ] || { echo "::error::NO BACKUP WAS TESTED. BACKUPS_ENABLED is not true (docs/BACKUPS.md, Set-up)."; exit 1; }
 
   restore:
     needs: gate
-    if: needs.gate.outputs.enabled == 'yes'
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -72,3 +70,32 @@ jobs:
           key=$(mktemp); trap 'rm -f "$key"' EXIT
           printf '%s\n' "$AGE_IDENTITY" > "$key"
           AGE_IDENTITY_FILE="$key" scripts/db-restore-test.sh
+
+  files:
+    needs: gate
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: restore-test
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [app-files, portal-files]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: age
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq age >/dev/null
+      - name: Open and check every file
+        env:
+          NAME: ${{ matrix.name }}
+          AGE_IDENTITY: ${{ secrets.BACKUP_AGE_IDENTITY }}
+          R2_ENDPOINT: ${{ secrets.R2_BACKUP_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BACKUP_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_READ_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_READ_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          umask 077
+          key=$(mktemp); trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$AGE_IDENTITY" > "$key"
+          AGE_IDENTITY_FILE="$key" scripts/files-restore-test.sh

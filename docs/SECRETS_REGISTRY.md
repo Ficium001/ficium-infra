@@ -51,7 +51,7 @@ real customer data, move to Doppler Team for per-environment access and longer a
 | `ficium-pipeline` | `uat`, `prd` | GitHub environments `uat`, later `production`, on `ficium-infra`: every key that can deploy ([PIPELINE.md](PIPELINE.md), Keys) |
 | `ficium-deploy` | `uat` | Actions secrets on `ficium`, `ficium-portal`, `ficium-admin`: `PIPELINE_TOKEN`, which starts deployments, and `CLOUDFLARE_WORKERS_TOKEN` until that repository is on the pipeline |
 | `cloudflare-terraform` | `prd` (account-wide admin keys) | GitHub environments `cloudflare-uat`, `cloudflare-prd` on `ficium-infra` |
-| `ficium-backups` | `uat`, `prd` | GitHub environment `backups` on `ficium-infra` (nightly dump: write token, DB logins) |
+| `ficium-backups` | `uat`, `prd` | GitHub environment `backups` on `ficium-infra` (nightly backup: write token, DB logins, storage keys) |
 | `ficium-backups-restore` | `uat`, `prd` | GitHub environment `restore-test` on `ficium-infra` (read-only token, restore-test key) |
 | `github-ci` | `uat`, `prd` | GitHub Actions / Dependabot secrets on `ficium-portal-api` and `ficium` |
 | `ficiumdev` | `dev` | Local agent only (`doppler run`) |
